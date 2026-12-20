@@ -1,0 +1,14 @@
+{
+  "name": "english-sessions",
+  "private": true,
+  "description": "Personal English conversation practice app (PWA) and its Cloudflare Worker proxy.",
+  "scripts": {
+    "build": "node build.js",
+    "lint": "node --check app.js && node --check claude-shim.js && node --check sw.js && node --check worker/worker.js && node build.js --check",
+    "test": "node tests/run.js",
+    "check": "npm run lint && npm test"
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0"
+  }
+}

@@ -1,0 +1,14 @@
+name = "english-tutor-proxy"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+# Exact address of your GitHub Pages site: no trailing slash, no repo path.
+ALLOWED_ORIGIN = "https://leoschatts.github.io"
+DAILY_LIMIT = "200"
+WEB_DAILY_LIMIT = "8"
+
+# Optional: daily caps + cloud backup. Create a KV namespace and put its id here.
+# [[kv_namespaces]]
+# binding = "EF_KV"
+# id = "YOUR-KV-NAMESPACE-ID"
