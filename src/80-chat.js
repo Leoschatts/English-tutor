@@ -79,7 +79,7 @@ async function startSession(o) {
   S.prof.hyp = null; // a reading from an earlier session is never carried over
   S.cur = newSession(o); S.screen = 'chat'; render();
 }
-function resumeSession(sess) { S.cur = sess; S.screen = 'chat'; render(); }
+function resumeSession(sess) { sess.lastTick = Date.now(); S.cur = sess; S.screen = 'chat'; render(); } // pause time is not counted
 function leaveSession() {
   const c = S.cur;
   if (c.turns === 0) { S.sessions = S.sessions.filter(x => x.id !== c.id); Store.del('sessions', c.id); S.cur = null; S.screen = 'tabs'; try { S.tts?.stop(); } catch { /* ignore */ } render(); return; }
@@ -93,7 +93,7 @@ async function sendMessage() {
   const c = S.cur, voice = S.usedVoice;
   ui.inp.value = ''; autosize(); S.usedVoice = false;
   const m = { id: uid(), role: 'user', text, voice, ts: Date.now() };
-  c.messages.push(m); c.turns++; c.words += words(text); if (voice) c.voiceTurns++;
+  tick(c); c.messages.push(m); c.turns++; c.words += words(text); if (voice) c.voiceTurns++;
   S.prof.trust += 1 + (words(text) >= 25 ? 2 : 0);
   addUser(m); updateProg(); syncSend();
   await respond();
@@ -113,7 +113,7 @@ async function respond() {
     const target = planTurn();
     const move = pickMove(target);
     const res = await ask(buildPrompt(target, move));
-    typing.remove();
+    typing.remove(); tick(c);
     applyResult(res, target);
     if (move) c.lastMove = move;
     if (isIntimate(target)) c.intimateTurn = c.turns;
@@ -242,16 +242,18 @@ function enterClosing() {
 function finishSession() {
   const c = S.cur; if (!c) return;
   try { S.tts?.stop(); } catch { /* ignore */ }
-  c.done = true; c.endedAt = Date.now(); c.minutes = clamp(Math.round((c.endedAt - c.startedAt) / 6e4), 1, 60);
+  tick(c); c.done = true; c.endedAt = Date.now(); c.minutes = Math.max(1, Math.round(c.activeMs / 6e4));
   if (c.turns >= 2) { S.prof.minutes += c.minutes; S.prof.sessions = (S.prof.sessions || 0) + 1; }
   // The daily session counts (streak, "done") only once at least half of it was completed.
   if (SLOTS.some(x => x.id === c.slot) && c.turns >= Math.ceil(c.target / 2)) {
     const p = S.prof, t = today();
     if (p.lastDay !== t) { p.streak = p.lastDay === yesterday() ? p.streak + 1 : 1; p.lastDay = t; }
+    p.bestStreak = Math.max(p.bestStreak || 0, p.streak);
     p.done[t + ':' + c.slot] = true;
   }
   persistSession(); saveMain();
   S.sum = c; S.cur = null; S.screen = 'summary'; render();
+  setTimeout(checkMilestones, 400);
   setTimeout(() => cloudPush(), 800); // after the debounced save
 }
 

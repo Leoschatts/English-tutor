@@ -158,3 +158,27 @@ label.f{display:block;font-size:13px;color:var(--muted);margin:16px 0 6px}
 .tp.on{background:var(--accent);color:var(--onaccent)}
 .news{display:block;margin:0 0 14px 40px;padding:12px 14px;border-radius:14px;background:var(--soft);text-decoration:none;color:inherit;border:1px solid var(--line,rgba(0,0,0,.08))}
 .news .serif{font-size:16px;margin:3px 0}
+/* progress */
+.wk{display:flex;align-items:flex-end;gap:2px;height:120px;border-bottom:1px solid var(--line)}
+.wk-c{flex:1;height:100%;display:flex;align-items:flex-end;padding:0;background:none;border:0}
+.wk-c i{display:block;width:100%;background:color-mix(in srgb,var(--accent) 45%,var(--accent-soft));border-radius:4px 4px 0 0}
+.wk-c.now i{background:var(--accent)}
+.wk-ax{display:flex;justify-content:space-between;margin-top:4px}
+.chart-tip{margin-top:6px;min-height:18px}
+.days{display:grid;grid-template-columns:repeat(15,1fr);gap:4px}
+.days i{aspect-ratio:1;border-radius:4px;background:var(--soft)}
+.days i.l1{background:color-mix(in srgb,var(--accent) 28%,var(--soft))}
+.days i.l2{background:color-mix(in srgb,var(--accent) 55%,var(--accent-soft))}
+.days i.l3{background:var(--accent)}
+.ms{margin-bottom:12px}
+.ms-t{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px}
+.ms-bar{height:8px;border-radius:4px;background:var(--soft);overflow:hidden}
+.ms-bar i{display:block;height:100%;background:var(--accent);border-radius:4px}
+.earned{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.earned .chip{margin:0}
+.celebrate{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(20,18,15,.55)}
+.celebrate canvas{position:absolute;inset:0;width:100%;height:100%}
+.cele-card{position:relative;background:var(--card);border-radius:20px;padding:22px 22px 18px;width:min(86vw,360px);text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.3);animation:pop .45s cubic-bezier(.2,1.4,.4,1)}
+.cele-t{font-size:26px;margin:6px 0 8px}
+@keyframes pop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.cele-card{animation:none}}

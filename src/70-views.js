@@ -9,10 +9,10 @@ function render() {
   if (S.screen === 'chat' && S.cur) { v.append(viewChat()); return; }
   if (S.screen === 'summary' && S.sum) { v.append(viewSummary(S.sum)); return; }
   S.screen = 'tabs'; setScreen('tabs');
-  v.append({ home: viewHome, hist: viewHist, you: viewYou }[S.tab]());
+  v.append({ home: viewHome, hist: viewProgress, you: viewYou }[S.tab]());
   v.scrollTop = 0;
   const tabs = $('#tabs'); tabs.replaceChildren(
-    ...[['home', 'Today', 'home'], ['hist', 'Sessions', 'clock'], ['you', 'You', 'user']].map(([id, label, ic]) =>
+    ...[['home', 'Today', 'home'], ['hist', 'Progress', 'clock'], ['you', 'You', 'user']].map(([id, label, ic]) =>
       h('button', { class: S.tab === id ? 'on' : '', onclick: () => go(id), 'aria-current': S.tab === id ? 'page' : null }, ico(ic), label)));
 }
 
@@ -106,14 +106,6 @@ function viewHome() {
       h('div', { class: 'bars' }, [0, 1, 2].map(i => h('i', { class: i < trustLevel() ? 'on' : '' })))));
 }
 
-function viewHist() {
-  const list = S.sessions.filter(x => x.done).sort((a, b) => b.endedAt - a.endedAt).slice(0, 40);
-  return h('div', { class: 'page' }, h('div', { class: 'top' }, h('h1', { class: 'serif' }, 'Sessions')),
-    list.length ? list.map(x => h('button', { class: 'card hist', onclick: () => { S.sum = x; S.screen = 'summary'; render(); } },
-      h('div', { class: 'slot-t' }, h('span', { class: 'serif' }, x.title), h('span', { class: 'min' }, new Date(x.endedAt).toLocaleDateString())),
-      h('div', { class: 'meta' }, h('span', null, `${x.turns} replies, ${x.voiceTurns} by voice`), h('span', null, `${(x.corrections || []).length} tips`))))
-      : h('div', { class: 'muted' }, 'Your finished sessions will show up here.'));
-}
 
 
 
