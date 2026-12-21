@@ -125,7 +125,7 @@ const SCENARIOS = [
   'Giving your opinion in a team meeting'
 ];
 const TYPE_DESC = {
-  checkin: 'Morning check-in: a light, friendly chat about how they feel and what the day holds.',
+  checkin: 'Check-in: a light chat about how they are and how the day is going (or went, if it is late). Match the time of day.',
   evening: 'Evening wind-down: ask about their day, what went well, what was hard, and let them tell small stories.',
   free: 'Open conversation about anything they feel like talking about.'
 };
@@ -526,7 +526,10 @@ Return ONLY a JSON object, no markdown fences:
 Use empty arrays and null when there is nothing. "reflection" only on a REFLECTION TURN; "confirm" only when there is a PENDING READING.
 Correction rules: look ONLY at the LATEST USER MESSAGE and never at earlier ones; "said" must be words copied exactly from it. Choose at most ONE, the most useful mistake. Ignore capitalization, punctuation and speech-to-text artifacts. If they wrote in Portuguese, put it in "said" and the English way to say it in "better". If nothing is worth fixing, null.
 Record rules: only what the user explicitly said about themselves or the people in their life. People go in "people", never in "facts". Add "stories" only when they told a real moment (a few sentences). Never record passwords, ID or card numbers, exact addresses, health diagnoses, or other people's secrets.`;
+  const now = new Date(), hr = now.getHours();
+  const part = hr < 5 ? 'late night' : hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening';
   const turn = `SESSION
+Local time for the user: ${now.toLocaleDateString('en-US', { weekday: 'long' })}, ${String(hr).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} (${part}). Greet and talk accordingly.
 ${typeDesc}
 Turn ${c.turns} of ${c.target}. ${endRule}
 

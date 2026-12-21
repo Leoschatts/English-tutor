@@ -63,7 +63,7 @@ const SCENARIOS = [
   'Giving your opinion in a team meeting'
 ];
 const TYPE_DESC = {
-  checkin: 'Morning check-in: a light, friendly chat about how they feel and what the day holds.',
+  checkin: 'Check-in: a light chat about how they are and how the day is going (or went, if it is late). Match the time of day.',
   evening: 'Evening wind-down: ask about their day, what went well, what was hard, and let them tell small stories.',
   free: 'Open conversation about anything they feel like talking about.'
 };
