@@ -37,7 +37,8 @@
       body: JSON.stringify({ input: text, system: opts.system || undefined, schema: opts.schema || undefined, webSearch: !!opts.webSearch, modelTier: opts.modelTier || 'default' }) }, true);
     if (r.status === 429) { let e = {}; try { e = await r.json(); } catch { /* ignore */ }
       throw err('rate_limited', e.error === 'daily_limit' ? 'Daily limit reached. It resets tomorrow.' : 'Too many requests, try again in a minute'); }
-    if (!r.ok) throw err('server', 'The tutor is unavailable (' + r.status + ')');
+    if (!r.ok) { let e = {}; try { e = await r.json(); } catch { /* ignore */ }
+      throw err('server', 'The tutor is unavailable (' + r.status + (e.status ? ', API ' + e.status : '') + (e.detail ? ': ' + e.detail : '') + ').'); }
     const j = await r.json();
     return { text: j.text || '', json: j.json && typeof j.json === 'object' ? j.json : null, truncated: !!j.truncated, sources: Array.isArray(j.sources) ? j.sources : [] };
   }

@@ -22,6 +22,22 @@ const PROF = { dims: {}, threads: [], trust: 5, streak: 0, lastDay: '', minutes:
   r = await W.fetch(rq('/v1/sample', 'POST', { input: 'x', webSearch: true, schema: { type: 'object' } }), base); const b1 = sent.pop();
   ok('worker: web search wins over schema (no forced tool)', r.status === 200 && b1.tools[0].type === 'web_search_20250305' && !b1.tool_choice);
 
+  // auth fallback and schema fallback
+  let hdrs = [];
+  const prevFetch = global.fetch;
+  global.fetch = async (u, init) => { hdrs.push(init.headers); sent.push(JSON.parse(init.body)); const r = up.shift(); return { status: r.status, ok: r.status < 400, json: async () => r.body, text: async () => JSON.stringify(r.body) }; };
+  up = [{ status: 401, body: { error: { type: 'authentication_error', message: 'bad' } } }, { status: 200, body: { stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] } }];
+  r = await W.fetch(rq('/v1/sample', 'POST', { input: 'x' }), base); j = await r.json();
+  ok('worker: retries with Bearer after 401', r.status === 200 && j.text === 'ok' && hdrs[1].authorization === 'Bearer sk-test' && !hdrs[1]['x-api-key']);
+  hdrs = []; sent = [];
+  up = [{ status: 400, body: { error: { type: 'invalid_request_error', message: 'schema' } } }, { status: 200, body: { stop_reason: 'end_turn', content: [{ type: 'text', text: '{"reply":"hi"}' }] } }];
+  r = await W.fetch(rq('/v1/sample', 'POST', { input: 'x', schema: { type: 'object' } }), base); j = await r.json();
+  ok('worker: falls back to plain JSON when the schema is refused', r.status === 200 && j.text === '{"reply":"hi"}' && !sent[1].tool_choice);
+  up = [{ status: 404, body: { error: { type: 'not_found_error', message: 'model: x' } } }];
+  r = await W.fetch(rq('/v1/sample', 'POST', { input: 'x' }), base); j = await r.json();
+  ok('worker: reports upstream status and reason', r.status === 502 && j.status === 404 && j.detail.includes('not_found_error'));
+  global.fetch = prevFetch;
+
   const kv = fakeKV(), env = { ...base, EF_KV: kv, DAILY_LIMIT: '3', WEB_DAILY_LIMIT: '1' };
   const st = []; for (let i = 0; i < 4; i++) st.push((await W.fetch(rq('/v1/sample', 'POST', { input: 'x' }), env)).status);
   ok('worker: daily cap blocks after limit', st.join(',') === '200,200,200,429');

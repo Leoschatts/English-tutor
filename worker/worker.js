@@ -57,15 +57,27 @@ async function sample(req, env, h) {
   }
 
   let text = '', out = null, truncated = false; const sources = [];
+  // Auth: x-api-key first; some key types (e.g. user-linked) need a Bearer header instead.
+  let auth = { 'x-api-key': env.ANTHROPIC_API_KEY };
+  const call = () => fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'anthropic-version': '2023-06-01', ...auth },
+    body: JSON.stringify(body)
+  });
   try {
-    for (let round = 0; round < 4; round++) {
-      const r = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify(body)
-      });
+    for (let round = 0; round < 6; round++) {
+      let r = await call();
+      if (r.status === 401 && auth['x-api-key']) { auth = { authorization: 'Bearer ' + env.ANTHROPIC_API_KEY }; r = await call(); }
+      if (r.status === 400 && body.tool_choice) { // structured reply refused: fall back to plain JSON text
+        const why = await r.text(); console.log('schema refused, falling back', why.slice(0, 500));
+        delete body.tool_choice; delete body.tools; r = await call();
+      }
       if (r.status === 429) return json({ error: 'rate_limited' }, 429, h);
-      if (!r.ok) return json({ error: 'upstream', status: r.status }, 502, h);
+      if (!r.ok) {
+        let detail = ''; try { const e = await r.json(); detail = (e.error && (e.error.type + ': ' + e.error.message)) || ''; } catch { /* ignore */ }
+        console.log('upstream error', r.status, detail);
+        return json({ error: 'upstream', status: r.status, detail: detail.slice(0, 300) }, 502, h);
+      }
       const j = await r.json();
       const content = Array.isArray(j.content) ? j.content : [];
       for (const blk of content) {
@@ -78,7 +90,7 @@ async function sample(req, env, h) {
       truncated = j.stop_reason === 'max_tokens';
       break;
     }
-  } catch { return json({ error: 'upstream_unreachable' }, 502, h); }
+  } catch (e) { console.log('upstream unreachable', String(e)); return json({ error: 'upstream_unreachable' }, 502, h); }
   return json(out ? { json: out, text: '', truncated, sources } : { text, truncated, sources }, 200, h);
 }
 
