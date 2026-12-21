@@ -6,7 +6,8 @@ const MAX_INPUT = 60000, MAX_SYSTEM = 20000, MAX_SCHEMA = 12000, MAX_BACKUP = 2_
 
 function cors(env, req) {
   const o = req.headers.get('origin') || '';
-  const ok = !!env.ALLOWED_ORIGIN && o === env.ALLOWED_ORIGIN;
+  const allowed = String(env.ALLOWED_ORIGIN || '').trim().replace(/\/+$/, ''); // tolerate a trailing slash
+  const ok = !!allowed && o === allowed;
   return { ok, headers: {
     'access-control-allow-origin': ok ? o : 'null',
     'access-control-allow-headers': 'content-type, x-app-token',

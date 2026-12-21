@@ -30,6 +30,7 @@ const PROF = { dims: {}, threads: [], trust: 5, streak: 0, lastDay: '', minutes:
   const w1 = (await W.fetch(rq('/v1/sample', 'POST', { input: 'x', webSearch: true }), env2)).status, w2 = (await W.fetch(rq('/v1/sample', 'POST', { input: 'x', webSearch: true }), env2)).status;
   const w3 = (await W.fetch(rq('/v1/sample', 'POST', { input: 'x' }), env2)).status;
   ok('worker: separate cap for web searches', w1 === 200 && w2 === 429 && w3 === 200);
+  ok('worker: ALLOWED_ORIGIN with trailing slash still works', (await W.fetch(rq('/v1/sample', 'POST', { input: 'x' }), { ...base, ALLOWED_ORIGIN: 'https://me.github.io/ ' })).status === 200);
   ok('worker: no KV means no cap', (await W.fetch(rq('/v1/sample', 'POST', { input: 'x' }), { ...base, DAILY_LIMIT: '0' })).status === 200);
 
   const data1 = JSON.stringify({ app: 'english-sessions', v: 1 }), data2 = JSON.stringify({ app: 'english-sessions', v: 2 });
