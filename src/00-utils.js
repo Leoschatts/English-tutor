@@ -55,6 +55,19 @@ function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('on');
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200);
 }
+// second step for destructive actions: the button only works after the word is typed
+function confirmTyped(title, text, word, okLabel, onOk) {
+  const o = $('#overlay');
+  const close = () => { o.hidden = true; o.replaceChildren(); };
+  const ok = h('button', { class: 'btn danger', disabled: '', onclick: () => { if (inp.value.trim().toUpperCase() !== word) return; close(); onOk(); } }, okLabel);
+  const inp = h('input', { class: 'in', placeholder: 'Type ' + word, autocomplete: 'off', autocapitalize: 'characters', style: 'margin-top:12px;width:100%',
+    oninput: () => { ok.disabled = inp.value.trim().toUpperCase() !== word; } });
+  o.replaceChildren(h('div', { class: 'dlg', role: 'dialog' },
+    h('h3', null, title), h('div', { class: 'muted' }, text), inp,
+    h('div', { class: 'acts' }, h('button', { class: 'btn', onclick: close }, 'Cancel'), ok)));
+  o.hidden = false;
+}
+
 function dialog(title, text, okLabel, onOk, danger, cancelLabel, onCancel) {
   const o = $('#overlay');
   const close = () => { o.hidden = true; o.replaceChildren(); };

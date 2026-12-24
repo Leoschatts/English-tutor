@@ -52,7 +52,7 @@ const { ok, done } = require('./lib');
   ok('401 clears token and reports not_granted', code === 'not_granted' && !w.localStorage.getItem('ef:token'));
 
   // backup round trip (through the UI)
-  w.document.querySelector('#tabs button:nth-child(3)').click(); await sleep(100);
+  w.document.querySelector('#tabs button:nth-child(3)').click(); await sleep(100); w.document.querySelector('[data-sec="data"]').click(); await sleep(60);
   const btn = t => $$('button').find(x => x.textContent.trim() === t);
   btn('Export backup').click(); await sleep(100);
   const out = $$('textarea').find(x => x.hasAttribute('readonly'));

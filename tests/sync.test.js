@@ -48,7 +48,7 @@ const PROF = { dims: {}, threads: [], trust: 5, streak: 0, lastDay: '', minutes:
   phone.w.eval("void 0");
   ok('today already done on the phone (done on the iPad)', phone.$$('.card.slot').some(x => x.textContent.includes('Done for today')));
   await session(phone, 'phone', /free chat/i);
-  phone.$$('#tabs button')[2].click(); await sleep(100);
+  phone.$$('#tabs button')[2].click(); await sleep(100); phone.$('[data-sec="memory"]').click(); await sleep(60);
   const row = phone.$$('.fact').find(f => f.textContent.includes('ipad fact'));
   row.querySelector('button').click(); await sleep(2800);
   const ipadSessId = JSON.parse(cloud.data.data).sessions[0].id;
@@ -68,7 +68,7 @@ const PROF = { dims: {}, threads: [], trust: 5, streak: 0, lastDay: '', minutes:
   const t = device('x', { main: { settings: { name: 'Leo', tutor: 'Bela', news: false, theme: 'paper' }, prof: { ...PROF } } });
   await sleep(400);
   ok('theme applied to the page', t.w.document.documentElement.dataset.theme === 'paper' && t.w.document.querySelector('meta[name="theme-color"]').getAttribute('content') === '#F7F4EE');
-  t.$$('#tabs button')[2].click(); await sleep(80);
+  t.$$('#tabs button')[2].click(); await sleep(80); t.$('[data-sec="look"]').click(); await sleep(60);
   const seg = t.$$('.seg').find(s => s.textContent.includes('Sepia'));
   [...seg.querySelectorAll('button')].find(b => b.textContent === 'Dark').click(); await sleep(100);
   ok('switching theme is immediate', t.w.document.documentElement.dataset.theme === 'dark');

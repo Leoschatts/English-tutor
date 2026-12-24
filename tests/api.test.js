@@ -97,7 +97,7 @@ const PROF = { dims: {}, threads: [], trust: 5, streak: 0, lastDay: '', minutes:
   const push = t.calls.filter(c => c.u.endsWith('/v1/backup') && c.method === 'PUT').pop();
   ok('app: session end pushes cloud backup', push && JSON.parse(push.body.data).app === 'english-sessions' && JSON.parse(push.body.data).sessions.length === 1);
   ok('app: last sync stored', t.w.localStorage.getItem('ef:syncAt') === '2026-12-20T22:00:00Z');
-  t.$$('#tabs button')[2].click(); await sleep(80);
+  t.$$('#tabs button')[2].click(); await sleep(80); t.$('[data-sec="data"]').click(); await sleep(60);
   ok('app: You shows cloud backup state', t.$$('.card').some(c => c.textContent.includes('Cloud backup is on')));
   ok('app: no page errors', t.errs.length === 0);
 
@@ -114,7 +114,7 @@ const PROF = { dims: {}, threads: [], trust: 5, streak: 0, lastDay: '', minutes:
   t = boot({ main: { settings: { name: 'Leo', tutor: 'Sam', news: false }, prof: PROF }, backupStatus: 501 }); await sleep(400);
   await start(t);
   for (let i = 0; i < 8; i++) { const inp = t.$('textarea'); if (!inp) break; inp.value = 'x ' + i; inp.dispatchEvent(new t.w.Event('input')); t.$('.rb.send').click(); await sleep(120); }
-  t.$('.finish .btn').click(); await sleep(1400); t.$$('#tabs button')[2].click(); await sleep(80);
+  t.$('.finish .btn').click(); await sleep(1400); t.$$('#tabs button')[2].click(); await sleep(80); t.$('[data-sec="data"]').click(); await sleep(60);
   ok('backup off: section falls back to manual', !t.$$('.card').some(c => c.textContent.includes('Cloud backup is on')) && t.$$('button').some(b => b.textContent === 'Export backup'));
   // empty reply: retried once automatically
   { let n = 0; t = boot({ main: { settings: { name: 'Leo', tutor: 'Sam', news: false }, prof: PROF } }); 

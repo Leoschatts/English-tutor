@@ -51,11 +51,12 @@ const { ok, done } = require('./lib');
   t.w.document.querySelector('.chat-h .ib').click(); await sleep(50);
   t.$('#overlay .btn.primary').click(); await sleep(80); // Finish now
   t.$('.btn.primary.wide').click(); await sleep(50);
-  t.$$('#tabs button')[2].click(); await sleep(60);
+  t.$$('#tabs button')[2].click(); await sleep(60); t.$('[data-sec="memory"]').click(); await sleep(60);
   ok('You: person card', t.$$('.person').length === 1 && t.$('.person').textContent.includes('Carol'));
   ok('You: story listed', t.$('#view').textContent.includes('Trip to Bolivia'));
   ok('You: value listed', t.$('#view').textContent.includes('present for family'));
   ok('You: everyday fact', t.$('#view').textContent.includes('Drinks coffee'));
+  t.$('[aria-label="Back to You"]').click(); await sleep(50); t.$('[data-sec="tutor"]').click(); await sleep(50);
   const tone = t.$$('.seg').find(x => x.textContent.includes('Friendly'));
   tone.querySelectorAll('button')[0].click(); await sleep(700);
   ok('tone setting saved', JSON.parse(t.w.localStorage.getItem('ef:main')).settings.tone === 'warm');

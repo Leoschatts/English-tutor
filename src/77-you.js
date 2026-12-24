@@ -143,47 +143,71 @@ function viewYou() {
       : h('div', { class: 'small muted' }, 'Nothing yet. Mistakes and new words from your sessions show up here.'),
     h('div', { class: 'small muted', style: 'margin-top:8px' }, `${s.tutor} brings these back in conversation. A mistake leaves after ${PRACTICE_DONE} correct uses; a word leaves when you use it.`));
 
-  return h('div', { class: 'page' }, h('div', { class: 'top' }, h('h1', { class: 'serif' }, 'You')),
-    h('div', { class: 'small muted', style: 'margin:-4px 0 4px' }, `Only things you said in conversation, or readings you confirmed. ${s.tutor} never labels or diagnoses you. Tap the x to make it forget one.`),
-    h('div', { class: 'small muted' }, `Conversation depth: ${allowed} of 3. Deeper topics open as you share.`),
-    pending ? [h('h2', null, 'To confirm'), pending] : null,
-    h('h2', null, 'People in your life'), people,
-    h('h2', null, 'Your stories'), stories,
-    h('h2', null, 'Values and goals'), vsec,
-    h('h2', null, 'Everyday life'), everyday,
-    h('h2', null, 'Practicing'), practice,
-    h('h2', null, 'News hooks'), newsSection(set),
-    h('h2', null, 'Backup'), backupSection(),
-    h('h2', null, 'Settings'),
-    h('div', { class: 'card' },
+  const known = S.facts.length + S.people.length + S.stories.length;
+  const nPr = Object.keys(pp.patterns).length + pp.words.length;
+  const THEMES = { auto: 'Auto', paper: 'Paper', sepia: 'Sepia', white: 'White', dark: 'Dark' };
+  const TONES = { warm: 'Friendly', dry: 'Dry', sharp: 'Sharp' };
+  const SECS = [
+    ['memory', 'What ' + s.tutor + ' knows', (hyp ? '1 to confirm \u00b7 ' : '') + (known ? known + ' item' + (known === 1 ? '' : 's') : 'Nothing yet')],
+    ['practice', 'Practice list', nPr ? nPr + ' in rotation' : 'Empty'],
+    ['tutor', 'Tutor', `${s.tutor} \u00b7 ${TONES[s.tone || 'sharp']} \u00b7 level ${s.level}`],
+    ['voice', 'Voice and listening', (s.engine === 'cloud' ? 'Natural' : 'Device') + ' \u00b7 ' + ({ 0.8: 'Slow', 1: 'Normal', 1.2: 'Fast' }[s.rate] || s.rate + 'x')],
+    ['news', 'News topics', s.news ? (topicList().length ? topicList().length + ' topics' : 'On, no topics yet') : 'Off'],
+    ['look', 'Reading theme', THEMES[s.theme || 'auto']],
+    ['data', 'Backup and privacy', Store.mode === 'cloud' ? 'Saved to your account' : (S.bk ? 'Synced across devices' : 'This device only')]];
+
+  const sec = S.youSec, meta = SECS.find(q => q[0] === sec);
+  if (!meta) return h('div', { class: 'page' }, h('div', { class: 'top' }, h('h1', { class: 'serif' }, 'You')),
+    h('div', { class: 'menu card' }, SECS.map(([id, label, sub]) => h('button', { class: 'mrow', 'data-sec': id, onclick: () => go('you', id) },
+      h('span', null, h('span', { class: 'mrow-t' }, label), h('span', { class: 'small muted' }, sub)), h('span', { class: 'chev' }, ico('back'))))));
+
+  const body = {
+    memory: () => [
+      h('div', { class: 'small muted', style: 'margin:-4px 0 4px' }, `Only things you said in conversation, or readings you confirmed. ${s.tutor} never labels or diagnoses you. Tap the x to make it forget one.`),
+      h('div', { class: 'small muted' }, `Conversation depth: ${allowed} of 3. Deeper topics open as you share.`),
+      pending ? [h('h2', null, 'To confirm'), pending] : null,
+      h('h2', null, 'People in your life'), people,
+      h('h2', null, 'Your stories'), stories,
+      h('h2', null, 'Values and goals'), vsec,
+      h('h2', null, 'Everyday life'), everyday,
+      h('div', { style: 'height:16px' }),
+      h('button', { class: 'btn danger wide', onclick: () => dialog('Forget everything?', `${s.tutor} will forget every person, story and detail and start getting to know you again. Your finished sessions stay.`, 'Continue', () => confirmTyped('This cannot be undone', 'It also erases them on your other devices. Type FORGET to confirm.', 'FORGET', 'Forget all', () => {
+        S.facts.forEach(f => Store.del('facts', f.id)); S.people.forEach(p => Store.del('people', p.id)); S.stories.forEach(q => Store.del('stories', q.id));
+        S.facts = []; S.people = []; S.stories = []; S.prof.threads = []; S.prof.trust = 0; S.prof.dims = {}; S.prof.hyp = null; S.prof.pauseUntil = 0;
+        saveMain(); render(); toast('Done. Fresh start.');
+      }), true) }, 'Forget everything')],
+    practice: () => [practice],
+    tutor: () => h('div', { class: 'card' },
       h('label', { class: 'f', style: 'margin-top:0' }, 'Your name'),
       h('input', { class: 'in', value: s.name, onchange: e => { S.settings.name = e.target.value.trim().slice(0, 30); saveMain(); } }),
       h('label', { class: 'f' }, 'Tutor name'),
       h('input', { class: 'in', value: s.tutor, onchange: e => { S.settings.tutor = e.target.value.trim().slice(0, 20) || 'Sam'; saveMain(); } }),
-      h('label', { class: 'f' }, 'Reading theme'),
-      seg([['auto', 'Auto'], ['paper', 'Paper'], ['sepia', 'Sepia'], ['white', 'White'], ['dark', 'Dark']], s.theme || 'auto', v => { S.settings.theme = v; applyTheme(); set('theme', v); }),
-      h('div', { class: 'small muted', style: 'margin-top:6px' }, 'Auto: Paper by day, Dark when your device is in dark mode. Sepia is the warm Kindle-like tone.'),
       h('label', { class: 'f' }, 'Tutor attitude'),
       seg([['warm', 'Friendly'], ['dry', 'Dry'], ['sharp', 'Sharp']], s.tone || 'sharp', v => set('tone', v)),
       h('div', { class: 'small muted', style: 'margin-top:6px' }, 'Sharp: acid humor, pushback and provocation. It never targets feelings or anything you share vulnerably, and it softens by itself when something heavy comes up.'),
       h('label', { class: 'f' }, 'English level'),
       levelPicker(s.level, v => set('level', v)),
-      toggleRow('Explain corrections in Portuguese', null, s.pt, v => set('pt', v)),
-      toggleRow('Play tutor voice automatically', S.tts ? null : 'Voice playback is not available in this view', s.auto, v => set('auto', v)),
-      toggleRow('Listening practice', 'Hide tutor text until you tap it', s.hide, v => set('hide', v)),
-      toggleRow('Send right after I speak', 'Skip the review step', s.autosend, v => set('autosend', v)),
-      h('label', { class: 'f' }, 'Voice speed'),
-      seg([[0.8, 'Slow'], [1, 'Normal'], [1.2, 'Fast']], s.rate, v => set('rate', v)),
+      toggleRow('Explain corrections in Portuguese', null, s.pt, v => set('pt', v))),
+    voice: () => h('div', { class: 'card' },
       (S.tts && S.tts.voices) ? voicePicker(set) : null,
       (S.tts && !S.tts.noVoicePick) ? [h('label', { class: 'f' }, 'Voice'),
-        seg([['', 'Default'], ['buttery', 'Buttery'], ['airy', 'Airy'], ['glassy', 'Glassy'], ['rounded', 'Round']], s.voice, v => set('voice', v))] : null),
-    h('div', { style: 'height:16px' }),
-    h('button', { class: 'btn danger wide', onclick: () => dialog('Forget everything?', `${s.tutor} will forget every person, story and detail and start getting to know you again. Your finished sessions stay.`, 'Forget all', () => {
-      S.facts.forEach(f => Store.del('facts', f.id)); S.people.forEach(p => Store.del('people', p.id)); S.stories.forEach(q => Store.del('stories', q.id));
-      S.facts = []; S.people = []; S.stories = []; S.prof.threads = []; S.prof.trust = 0; S.prof.dims = {}; S.prof.hyp = null; S.prof.pauseUntil = 0;
-      saveMain(); render(); toast('Done. Fresh start.');
-    }, true) }, 'Forget everything'),
-    h('div', { class: 'small muted', style: 'margin-top:14px' },
-      Store.mode === 'cloud' ? 'Saved privately to your account.' : 'Saved on this device only. Open this page signed in to keep it across devices.'));
-}
+        seg([['', 'Default'], ['buttery', 'Buttery'], ['airy', 'Airy'], ['glassy', 'Glassy'], ['rounded', 'Round']], s.voice, v => set('voice', v))] : null,
+      h('label', { class: 'f' }, 'Voice speed'),
+      seg([[0.8, 'Slow'], [1, 'Normal'], [1.2, 'Fast']], s.rate, v => set('rate', v)),
+      toggleRow('Play tutor voice automatically', S.tts ? null : 'Voice playback is not available in this view', s.auto, v => set('auto', v)),
+      toggleRow('Listening practice', 'Hide tutor text until you tap it', s.hide, v => set('hide', v)),
+      toggleRow('Send right after I speak', 'Skip the review step', s.autosend, v => set('autosend', v))),
+    news: () => newsSection(set),
+    look: () => h('div', { class: 'card' },
+      h('label', { class: 'f', style: 'margin-top:0' }, 'Reading theme'),
+      seg([['auto', 'Auto'], ['paper', 'Paper'], ['sepia', 'Sepia'], ['white', 'White'], ['dark', 'Dark']], s.theme || 'auto', v => { S.settings.theme = v; applyTheme(); set('theme', v); }),
+      h('div', { class: 'small muted', style: 'margin-top:6px' }, 'Auto: Paper by day, Dark when your device is in dark mode. Sepia is the warm Kindle-like tone.')),
+    data: () => [backupSection(),
+      h('div', { class: 'small muted', style: 'margin-top:14px' },
+        Store.mode === 'cloud' ? 'Saved privately to your account.' : 'Saved on this device. With the access code set, your history follows you to your other devices.')]
+  }[sec]();
 
+  return h('div', { class: 'page' },
+    h('div', { class: 'subtop' }, h('button', { class: 'ib', 'aria-label': 'Back to You', onclick: () => go('you') }, ico('back')), h('h1', { class: 'serif' }, meta[1])),
+    body);
+}

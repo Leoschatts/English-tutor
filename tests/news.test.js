@@ -59,7 +59,7 @@ const good = { found: true, headline: 'Sinner wins in Turin', source: 'Reuters',
   ok('toggle off: no search', !t.calls.some(c => c.o && c.o.webSearch));
   // 6: You UI: pick, cap, custom, preview
   t = boot({ settings: { news: true, topics: [] }, search: good });
-  await sleep(300); t.$$('#tabs button')[2].click(); await sleep(100);
+  await sleep(300); t.$$('#tabs button')[2].click(); await sleep(100); t.$('[data-sec="news"]').click(); await sleep(60);
   const tps = () => t.$$('.tp');
   ok('topic chips rendered', tps().length >= 13);
   for (let i = 0; i < 7; i++) { tps()[i].click(); await sleep(20); }

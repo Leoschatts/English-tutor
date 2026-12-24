@@ -1,5 +1,5 @@
 /* ---------- views ---------- */
-function go(tab) { S.tab = tab; S.screen = 'tabs'; render(); }
+function go(tab, sec) { S.tab = tab; S.youSec = sec || null; S.screen = 'tabs'; render(); const v = $('#view'); if (v) v.scrollTop = 0; }
 function setScreen(sc) { S.screen = sc; $('#app').dataset.screen = sc; }
 
 function render() {
@@ -98,11 +98,11 @@ function viewHome() {
     h('button', { class: 'card slot', style: 'opacity:.8', onclick: () => startSession({ slot: 'free', type: 'free', title: 'Free chat', scenario: '', target: 8 }) },
       h('div', { class: 'slot-t' }, h('span', { class: 'serif' }, 'Extra: free chat'), h('span', { class: 'min' }, 'optional')),
       h('div', { class: 'muted' }, 'Talk about anything. Does not count toward your streak.')),
-    (s.news && !topicList().length) ? h('button', { class: 'card slot', onclick: () => go('you') },
+    (s.news && !topicList().length) ? h('button', { class: 'card slot', onclick: () => go('you', 'news') },
       h('div', { class: 'slot-t' }, h('span', { class: 'serif' }, 'Choose your news topics'), h('span', { class: 'min' }, '1 min')),
       h('div', { class: 'muted' }, s.tutor + ' can open sessions with a recent story you care about.')) : null,
     h('h2', null, s.tutor + ' and you'),
-    h('button', { class: 'card knows', onclick: () => go('you') },
+    h('button', { class: 'card knows', onclick: () => go('you', 'memory') },
       h('div', null, h('div', null, known ? `${s.tutor} knows ${known} thing${known === 1 ? '' : 's'} about you` : `${s.tutor} is just getting to know you`),
         h('div', { class: 'small muted' }, 'Personal topics open up slowly, and only as you share. Tap to review.')),
       h('div', { class: 'bars' }, [0, 1, 2].map(i => h('i', { class: i < trustLevel() ? 'on' : '' })))));

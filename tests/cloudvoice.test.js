@@ -40,7 +40,7 @@ const { ROOT, sleep, ok, E, page, done } = require('./lib');
   t.w.localStorage.setItem('ef:main', JSON.stringify({ settings: { name: 'Leo', tutor: 'Bela', news: false, auto: true }, prof: { dims: {}, threads: [], trust: 5, streak: 0, lastDay: '', done: {}, onboarded: true } }));
   t.w.eval('window.EF_CONFIG={API:"https://w.dev"}'); t.run('claude-shim.js'); t.run('app.js');
   await sleep(300);
-  t.$$('#tabs button')[2].click(); await sleep(300);
+  t.$$('#tabs button')[2].click(); await sleep(300); t.$('[data-sec="voice"]').click(); await sleep(60);
   const engine = t.$$('.seg').find(s => s.textContent.includes('Natural (ElevenLabs)'));
   ok('engine switch appears when the proxy has a voice key', !!engine);
   [...engine.querySelectorAll('button')].find(b => b.textContent.includes('Natural')).click(); await sleep(700);

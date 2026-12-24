@@ -11,7 +11,7 @@ const { sleep, ok, page, done } = require('./lib');
   t.w.localStorage.setItem('ef:main', JSON.stringify({ settings: { name: 'Leo', tutor: 'Bela', news: false }, prof: { dims: {}, threads: [], trust: 5, streak: 0, lastDay: '', done: {}, onboarded: true } }));
   t.w.eval('window.EF_CONFIG={API:"https://w.dev"}'); t.run('claude-shim.js'); t.run('app.js');
   await sleep(300);
-  t.$$('#tabs button')[2].click(); await sleep(80);
+  t.$$('#tabs button')[2].click(); await sleep(80); t.$('[data-sec="voice"]').click(); await sleep(60);
   ok('no picker crash while voices are not loaded yet', t.errs.length === 0);
   voices = [V('Daniel', 'en-GB'), V('Fred', 'en-US'), V('Samantha', 'en-US'), V('Ava (Premium)', 'en-US', 'ava-p'), V('Luciana', 'pt-BR')];
   listeners.forEach(f => f()); await sleep(50);
