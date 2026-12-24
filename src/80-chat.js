@@ -248,7 +248,7 @@ function applyResult(res, target) {
       c.vocab.push({ w: String(v.w).slice(0, 60), pt: String(v.pt || '').slice(0, 80), ex: String(v.ex || '').slice(0, 160) });
   }
   if (learn) noteWords(c.vocab, c.id);
-  const recentTagged = c.messages.filter(m => m.role === 'tutor').slice(-3).some(m => m.speech);
+  const recentTagged = c.messages.filter(m => m.role === 'tutor').slice(-2).some(m => m.speech);
   const clean = stripTags(reply).slice(0, 600);
   const tm = { id: uid(), role: 'tutor', text: clean, ts: now };
   // a laugh only when the natural voice is on, not after a heavy moment, at most once every few replies
