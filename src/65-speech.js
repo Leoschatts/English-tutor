@@ -3,6 +3,8 @@ function say(text) {
   if (!S.tts || !text) return Promise.resolve();
   const o = { language: 'en', rate: S.settings.rate };
   if (S.settings.voice) o.voice = S.settings.voice;
+  if (S.settings.voiceId) o.voiceId = S.settings.voiceId;
+  if (S.settings.voiceStyle) o.style = S.settings.voiceStyle;
   return S.tts.speak(String(text).slice(0, 1900), o).catch(() => {});
 }
 function speakToggle(key, text) {

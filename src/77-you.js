@@ -33,6 +33,20 @@ function newsSection(set) {
       : h('div', { style: 'margin-top:10px' }, newsCard(pv), h('div', { class: 'small muted', style: 'margin-top:6px' }, pv.summary))) : null);
 }
 
+// Device voices (PWA): female voices first, Premium/Enhanced marked; preview with one tap.
+function voicePicker(set) {
+  const s = S.settings, list = S.tts.voices();
+  const sample = () => say(`Hi ${s.name || 'there'}. I'm ${s.tutor}. Tell me something about your day, I'm curious.`);
+  const sel = h('select', { class: 'in', 'aria-label': 'Tutor voice', onchange: e => { S.settings.voiceId = e.target.value; saveMain(); sample(); } },
+    h('option', { value: '' }, 'Automatic (best female voice)'),
+    list.map(v => h('option', { value: v.id, selected: v.id === s.voiceId }, `${v.name}${v.quality === 2 ? ' (Premium)' : v.quality === 1 ? ' (Enhanced)' : ''} · ${v.lang}${v.female ? '' : ' · other'}`)));
+  const hasGood = list.some(v => v.female && v.quality > 0);
+  return [h('label', { class: 'f' }, 'Tutor voice'), sel,
+    h('label', { class: 'f' }, 'Voice style'),
+    seg([['natural', 'Natural'], ['warm', 'Warm']], s.voiceStyle || 'warm', v => { set('voiceStyle', v); setTimeout(sample, 50); }),
+    h('button', { class: 'btn', style: 'margin-top:10px', onclick: sample }, ico('speaker'), ' Preview'),
+    hasGood ? null : h('div', { class: 'small muted', style: 'margin-top:8px' }, 'For a much more natural voice, download one on your iPad or iPhone: Settings > Accessibility > Spoken Content > Voices > English, then pick Ava, Zoe or Samantha with "Premium" or "Enhanced". Reopen the app afterwards.')];
+}
 function viewYou() {
   const s = S.settings, allowed = trustLevel();
   const set = (k, v) => { const y = $('#view').scrollTop; S.settings[k] = v; saveMain(); render(); $('#view').scrollTop = y; };
@@ -124,6 +138,7 @@ function viewYou() {
       toggleRow('Send right after I speak', 'Skip the review step', s.autosend, v => set('autosend', v)),
       h('label', { class: 'f' }, 'Voice speed'),
       seg([[0.8, 'Slow'], [1, 'Normal'], [1.2, 'Fast']], s.rate, v => set('rate', v)),
+      (S.tts && S.tts.voices) ? voicePicker(set) : null,
       (S.tts && !S.tts.noVoicePick) ? [h('label', { class: 'f' }, 'Voice'),
         seg([['', 'Default'], ['buttery', 'Buttery'], ['airy', 'Airy'], ['glassy', 'Glassy'], ['rounded', 'Round']], s.voice, v => set('voice', v))] : null),
     h('div', { style: 'height:16px' }),

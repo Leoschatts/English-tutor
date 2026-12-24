@@ -70,23 +70,31 @@
 
   /* ---------- tutor voice ---------- */
   const synth = window.speechSynthesis;
+  // Female English voices that ship with iOS/macOS, best first. "Premium"/"Enhanced" variants sound far more natural.
+  const FEMALE = ['ava', 'zoe', 'samantha', 'allison', 'susan', 'serena', 'kate', 'stephanie', 'karen', 'moira', 'tessa', 'fiona', 'nicky', 'joelle', 'noelle', 'evan-f', 'victoria', 'martha', 'catherine', 'isha', 'veena'];
+  const fIdx = v => { const n = v.name.toLowerCase(); const i = FEMALE.findIndex(f => n.includes(f)); return i < 0 ? 99 : i; };
+  const quality = v => /premium/i.test(v.name) ? 2 : /enhanced/i.test(v.name) ? 1 : 0;
   function makeTts() {
     if (!synth || typeof SpeechSynthesisUtterance === 'undefined') return null;
     const cbs = []; let unlocked = false;
     const emit = state => cbs.forEach(f => { try { f({ state }); } catch { /* ignore */ } });
-    const pick = lang => {
-      const vs = synth.getVoices().filter(v => v.lang && v.lang.toLowerCase().startsWith((lang || 'en').toLowerCase()));
-      return vs.find(v => /enhanced|premium|siri/i.test(v.name)) || vs.find(v => /en-US/i.test(v.lang)) || vs[0] || null;
-    };
+    const english = () => synth.getVoices().filter(v => v.lang && /^en/i.test(v.lang));
+    const ranked = () => english().sort((a, b) => (quality(b) - quality(a)) || (fIdx(a) - fIdx(b)) || ((/en-US/i.test(b.lang)) - (/en-US/i.test(a.lang))));
+    const pick = id => { const vs = english(); return (id && vs.find(v => v.voiceURI === id)) || ranked().find(v => fIdx(v) < 99) || ranked()[0] || null; };
     // iOS only lets speech start after a tap: unlock once.
     window.addEventListener('pointerdown', () => { if (unlocked) return; unlocked = true; try { synth.speak(new SpeechSynthesisUtterance(' ')); } catch { /* ignore */ } }, { once: true, passive: true });
     return {
-      noVoicePick: true,
+      noVoicePick: true, // the artifact's named voices do not exist here
+      voices() { return ranked().map(v => ({ id: v.voiceURI, name: v.name, lang: v.lang, female: fIdx(v) < 99, quality: quality(v) })); },
+      onVoices(f) { try { synth.addEventListener('voiceschanged', f); } catch { /* ignore */ } },
       speak(text, o = {}) {
         return new Promise(resolve => {
           try { synth.cancel(); } catch { /* ignore */ }
-          const u = new SpeechSynthesisUtterance(String(text)); u.lang = 'en-US'; u.rate = Math.min(1.5, Math.max(0.6, +o.rate || 1));
-          const v = pick(o.language || 'en'); if (v) u.voice = v;
+          const u = new SpeechSynthesisUtterance(String(text));
+          const v = pick(o.voiceId); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
+          const warm = o.style === 'warm';
+          u.rate = Math.min(1.5, Math.max(0.6, (+o.rate || 1) * (warm ? 0.93 : 1)));
+          u.pitch = warm ? 0.9 : 1;
           u.onstart = () => emit('speaking'); u.onend = () => { emit('idle'); resolve(); }; u.onerror = () => { emit('idle'); resolve(); };
           synth.speak(u);
         });

@@ -1,0 +1,34 @@
+// Device voices: female first, picker, warm style.
+const { sleep, ok, page, done } = require('./lib');
+(async () => {
+  const t = page('https://me.github.io/english/');
+  const spoken = [];
+  const V = (name, lang, uri) => ({ name, lang, voiceURI: uri || name });
+  let voices = [];
+  const listeners = [];
+  t.w.speechSynthesis = { getVoices: () => voices, speak: u => { spoken.push(u); setTimeout(() => u.onend && u.onend(), 5); }, cancel() {}, addEventListener: (e, f) => listeners.push(f) };
+  t.w.SpeechSynthesisUtterance = function (text) { this.text = text; };
+  t.w.localStorage.setItem('ef:main', JSON.stringify({ settings: { name: 'Leo', tutor: 'Bela', news: false }, prof: { dims: {}, threads: [], trust: 5, streak: 0, lastDay: '', done: {}, onboarded: true } }));
+  t.w.eval('window.EF_CONFIG={API:"https://w.dev"}'); t.run('claude-shim.js'); t.run('app.js');
+  await sleep(300);
+  t.$$('#tabs button')[2].click(); await sleep(80);
+  ok('no picker crash while voices are not loaded yet', t.errs.length === 0);
+  voices = [V('Daniel', 'en-GB'), V('Fred', 'en-US'), V('Samantha', 'en-US'), V('Ava (Premium)', 'en-US', 'ava-p'), V('Luciana', 'pt-BR')];
+  listeners.forEach(f => f()); await sleep(50);
+  const sel = t.$('select[aria-label="Tutor voice"]');
+  const opts = sel ? [...sel.options].map(o => o.textContent) : [];
+  ok('picker lists English voices only, premium female first', opts.length === 5 && opts[1].startsWith('Ava') && opts[1].includes('Premium') && !opts.some(o => o.includes('Luciana')));
+  ok('male voices marked as other', opts.some(o => o.startsWith('Daniel') && o.includes('other')));
+  const tts = await t.w.claude.use('tts');
+  await tts.speak('hello', { rate: 1, style: 'warm' });
+  const u = spoken[spoken.length - 1];
+  ok('automatic choice is the best female voice', u.voice.name === 'Ava (Premium)');
+  ok('warm style lowers pitch and slows a little', u.pitch === 0.9 && u.rate < 1);
+  sel.value = 'Samantha'; sel.dispatchEvent(new t.w.Event('change')); await sleep(700);
+  ok('choosing a voice saves it and previews it', JSON.parse(t.w.localStorage.getItem('ef:main')).settings.voiceId === 'Samantha' && spoken[spoken.length - 1].voice.name === 'Samantha' && spoken[spoken.length - 1].text.includes('Bela'));
+  await tts.speak('x', { style: 'natural', voiceId: 'Daniel' });
+  ok('natural style keeps normal pitch; explicit voice honored', spoken[spoken.length - 1].pitch === 1 && spoken[spoken.length - 1].voice.name === 'Daniel');
+  ok('download tip hidden when a premium female voice exists', !t.$('#view').textContent.includes('Spoken Content'));
+  ok('no page errors', t.errs.length === 0);
+  done();
+})();

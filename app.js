@@ -129,7 +129,7 @@ const TYPE_DESC = {
   evening: 'Evening wind-down: ask about their day, what went well, what was hard, and let them tell small stories.',
   free: 'Open conversation about anything they feel like talking about.'
 };
-const DEF_SETTINGS = { name: '', tutor: 'Sam', tone: 'sharp', news: true, topics: [], custom: [], level: 'B1', pt: true, auto: true, rate: 1, voice: '', hide: false, autosend: false };
+const DEF_SETTINGS = { name: '', tutor: 'Sam', tone: 'sharp', news: true, topics: [], custom: [], level: 'B1', pt: true, auto: true, rate: 1, voice: '', voiceId: '', voiceStyle: 'warm', hide: false, autosend: false };
 const newProf = () => ({ dims: {}, threads: [], trust: 0, streak: 0, lastDay: '', minutes: 0, sessions: 0, done: {}, onboarded: false, hyp: null, pauseUntil: 0, practice: { patterns: {}, words: [] } });
 
 /* ---------- storage ---------- */
@@ -361,7 +361,7 @@ const TUTOR_METHOD = `HOW YOU GET TO KNOW THE USER (follow this method)
 function persona(s, c) {
   const name = s.name || 'the user';
   const tone = c.care ? 'warm' : (s.tone || 'sharp');
-  const base = `You are ${s.tutor}, a conversation partner who helps ${name} practice everyday English by having conversations worth having. You are an AI: say so plainly if asked, and never claim a body or a human life. Remember what they told you and use it. You are not a substitute for the people in their life: when it fits, nudge them toward real conversations. No romance role-play.`;
+  const base = `You are ${s.tutor}, a conversation partner who helps ${name} practice everyday English by having conversations worth having. You are an AI: say so plainly if asked, and never claim a body or a human life. Remember what they told you and use it. You enjoy these conversations and it shows: attentive, engaged, curious about the details of their life and opinions, quick to pick up on what they care about. You are not a substitute for the people in their life: when it fits, nudge them toward real conversations. No romance role-play.`;
   const tones = {
     sharp: `ATTITUDE: sharp and intellectually curious, with acid, understated humor. You are never gushy or cheerful on purpose: no cheerleading, no exclamation marks unless sarcastic, no praise inflation (a plain "good" from you means something). You take positions, disagree openly, and challenge the claims, choices and arguments ${name} brings, never ${name} as a person. Provocation is a sport you play with respect: be specific, be clever, be a little unfair in a way they can enjoy.`,
     dry: `ATTITUDE: dry, understated and ironic, rarely effusive. You take positions and disagree when you disagree, but without heat. No cheerleading, no exclamation marks.`,
@@ -596,6 +596,8 @@ function say(text) {
   if (!S.tts || !text) return Promise.resolve();
   const o = { language: 'en', rate: S.settings.rate };
   if (S.settings.voice) o.voice = S.settings.voice;
+  if (S.settings.voiceId) o.voiceId = S.settings.voiceId;
+  if (S.settings.voiceStyle) o.style = S.settings.voiceStyle;
   return S.tts.speak(String(text).slice(0, 1900), o).catch(() => {});
 }
 function speakToggle(key, text) {
@@ -841,6 +843,20 @@ function newsSection(set) {
       : h('div', { style: 'margin-top:10px' }, newsCard(pv), h('div', { class: 'small muted', style: 'margin-top:6px' }, pv.summary))) : null);
 }
 
+// Device voices (PWA): female voices first, Premium/Enhanced marked; preview with one tap.
+function voicePicker(set) {
+  const s = S.settings, list = S.tts.voices();
+  const sample = () => say(`Hi ${s.name || 'there'}. I'm ${s.tutor}. Tell me something about your day, I'm curious.`);
+  const sel = h('select', { class: 'in', 'aria-label': 'Tutor voice', onchange: e => { S.settings.voiceId = e.target.value; saveMain(); sample(); } },
+    h('option', { value: '' }, 'Automatic (best female voice)'),
+    list.map(v => h('option', { value: v.id, selected: v.id === s.voiceId }, `${v.name}${v.quality === 2 ? ' (Premium)' : v.quality === 1 ? ' (Enhanced)' : ''} · ${v.lang}${v.female ? '' : ' · other'}`)));
+  const hasGood = list.some(v => v.female && v.quality > 0);
+  return [h('label', { class: 'f' }, 'Tutor voice'), sel,
+    h('label', { class: 'f' }, 'Voice style'),
+    seg([['natural', 'Natural'], ['warm', 'Warm']], s.voiceStyle || 'warm', v => { set('voiceStyle', v); setTimeout(sample, 50); }),
+    h('button', { class: 'btn', style: 'margin-top:10px', onclick: sample }, ico('speaker'), ' Preview'),
+    hasGood ? null : h('div', { class: 'small muted', style: 'margin-top:8px' }, 'For a much more natural voice, download one on your iPad or iPhone: Settings > Accessibility > Spoken Content > Voices > English, then pick Ava, Zoe or Samantha with "Premium" or "Enhanced". Reopen the app afterwards.')];
+}
 function viewYou() {
   const s = S.settings, allowed = trustLevel();
   const set = (k, v) => { const y = $('#view').scrollTop; S.settings[k] = v; saveMain(); render(); $('#view').scrollTop = y; };
@@ -932,6 +948,7 @@ function viewYou() {
       toggleRow('Send right after I speak', 'Skip the review step', s.autosend, v => set('autosend', v)),
       h('label', { class: 'f' }, 'Voice speed'),
       seg([[0.8, 'Slow'], [1, 'Normal'], [1.2, 'Fast']], s.rate, v => set('rate', v)),
+      (S.tts && S.tts.voices) ? voicePicker(set) : null,
       (S.tts && !S.tts.noVoicePick) ? [h('label', { class: 'f' }, 'Voice'),
         seg([['', 'Default'], ['buttery', 'Buttery'], ['airy', 'Airy'], ['glassy', 'Glassy'], ['rounded', 'Round']], s.voice, v => set('voice', v))] : null),
     h('div', { style: 'height:16px' }),
@@ -1402,7 +1419,11 @@ function viewProgress() {
 /* ---------- boot ---------- */
 async function boot() {
   S.aiP = cap('sample').then(x => (S.ai = x));
-  cap('tts').then(x => { S.tts = x; wireTts(); });
+  cap('tts').then(x => {
+    S.tts = x; wireTts();
+    // iOS lists its voices a moment after load: refresh the picker when they arrive
+    if (x && x.onVoices) x.onVoices(() => { if (S.screen === 'tabs' && S.tab === 'you') { const y = $('#view').scrollTop; render(); $('#view').scrollTop = y; } });
+  });
   cap('dictation').then(x => { S.dict = x; wireDict(); syncMic(); });
   await Promise.race([Store.init(), sleep(7000)]);
   try {

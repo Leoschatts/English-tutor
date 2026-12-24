@@ -1,7 +1,11 @@
 /* ---------- boot ---------- */
 async function boot() {
   S.aiP = cap('sample').then(x => (S.ai = x));
-  cap('tts').then(x => { S.tts = x; wireTts(); });
+  cap('tts').then(x => {
+    S.tts = x; wireTts();
+    // iOS lists its voices a moment after load: refresh the picker when they arrive
+    if (x && x.onVoices) x.onVoices(() => { if (S.screen === 'tabs' && S.tab === 'you') { const y = $('#view').scrollTop; render(); $('#view').scrollTop = y; } });
+  });
   cap('dictation').then(x => { S.dict = x; wireDict(); syncMic(); });
   await Promise.race([Store.init(), sleep(7000)]);
   try {
