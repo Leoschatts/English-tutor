@@ -67,6 +67,6 @@ const TYPE_DESC = {
   evening: 'Evening wind-down: ask about their day, what went well, what was hard, and let them tell small stories.',
   free: 'Open conversation about anything they feel like talking about.'
 };
-const DEF_SETTINGS = { name: '', tutor: 'Sam', tone: 'sharp', news: true, topics: [], custom: [], level: 'B1', pt: true, auto: true, rate: 1, voice: '', voiceId: '', voiceStyle: 'warm', engine: 'device', cloudVoiceId: '', hide: false, autosend: false };
+const DEF_SETTINGS = { name: '', tutor: 'Sam', tone: 'sharp', news: true, topics: [], custom: [], level: 'B1', pt: true, auto: true, rate: 1, voice: '', voiceId: '', voiceStyle: 'warm', engine: 'device', cloudVoiceId: '', theme: 'auto', hide: false, autosend: false };
 const newProf = () => ({ dims: {}, threads: [], trust: 0, streak: 0, lastDay: '', minutes: 0, sessions: 0, done: {}, onboarded: false, hyp: null, pauseUntil: 0, practice: { patterns: {}, words: [] } });
 

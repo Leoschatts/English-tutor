@@ -286,7 +286,7 @@ function finishSession() {
   persistSession(); saveMain();
   S.sum = c; S.cur = null; S.screen = 'summary'; render();
   setTimeout(checkMilestones, 400);
-  setTimeout(() => cloudPush(), 800); // after the debounced save
+  setTimeout(() => syncNow(), 800); // after the debounced save: pull, merge, push
 }
 
 function viewSummary(c) {

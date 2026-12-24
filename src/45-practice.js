@@ -17,6 +17,7 @@ function noteMistake(cr) {
   if (!k) return null;
   const p = (pr().patterns[k] ||= { n: 0, ok: 0 });
   p.n++; p.ok = 0; p.ex = { said: cr.said, better: cr.better }; p.last = Date.now();
+  if (pr().gone) delete pr().gone['p:' + k];
   return k;
 }
 function noteWords(list, sid) {
@@ -24,6 +25,7 @@ function noteWords(list, sid) {
   for (const v of list) {
     if (!v || !v.w || ws.some(x => x.w.toLowerCase() === v.w.toLowerCase())) continue;
     ws.push({ w: v.w, pt: v.pt || '', ts: Date.now(), sid, ...(v.fromPt ? { fromPt: true } : {}) });
+    if (pr().gone) delete pr().gone['w:' + v.w.trim().toLowerCase()];
   }
   if (ws.length > 40) ws.splice(0, ws.length - 40);
 }
@@ -56,10 +58,10 @@ function applyPractice(c, res, um, mistakeKey) {
     if (!said.includes(x.k) || x.k === mistakeKey) continue;
     const cur = p.patterns[x.k]; if (!cur) continue;
     cur.ok++; c.practiced.push(PATTERNS[x.k]);
-    if (cur.ok >= PRACTICE_DONE) delete p.patterns[x.k];
+    if (cur.ok >= PRACTICE_DONE) { delete p.patterns[x.k]; (p.gone ||= {})['p:' + x.k] = Date.now(); }
   }
   for (const x of tg.words) {
     if (!usedWord(x.w, um.text)) continue;
-    p.words = p.words.filter(y => y.w !== x.w); c.practiced.push('"' + x.w + '"');
+    p.words = p.words.filter(y => y.w !== x.w); (p.gone ||= {})['w:' + x.w.trim().toLowerCase()] = Date.now(); c.practiced.push('"' + x.w + '"');
   }
 }

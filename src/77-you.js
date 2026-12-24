@@ -136,10 +136,10 @@ function viewYou() {
     pats.length || pp.words.length ? [
       pats.map(([k, v]) => h('div', { class: 'fact' },
         h('span', null, PATTERNS[k], h('span', { class: 'small muted' }, ` \u00b7 ${v.n} mistake${v.n === 1 ? '' : 's'}, ${v.ok}/${PRACTICE_DONE} right` + (v.ex ? ` \u00b7 "${v.ex.better}"` : ''))),
-        x('Stop practicing this', () => { delete pr().patterns[k]; saveMain(); }))),
+        x('Stop practicing this', () => { delete pr().patterns[k]; (pr().gone ||= {})['p:' + k] = Date.now(); saveMain(); }))),
       pp.words.slice().reverse().map(wd => h('div', { class: 'fact' },
         h('span', null, wd.w, wd.pt ? h('span', { class: 'small muted' }, ' \u00b7 ' + wd.pt) : null),
-        x('Stop practicing this', () => { pr().words = pr().words.filter(y => y.w !== wd.w); saveMain(); })))]
+        x('Stop practicing this', () => { pr().words = pr().words.filter(y => y.w !== wd.w); (pr().gone ||= {})['w:' + wd.w.trim().toLowerCase()] = Date.now(); saveMain(); })))]
       : h('div', { class: 'small muted' }, 'Nothing yet. Mistakes and new words from your sessions show up here.'),
     h('div', { class: 'small muted', style: 'margin-top:8px' }, `${s.tutor} brings these back in conversation. A mistake leaves after ${PRACTICE_DONE} correct uses; a word leaves when you use it.`));
 
@@ -160,6 +160,9 @@ function viewYou() {
       h('input', { class: 'in', value: s.name, onchange: e => { S.settings.name = e.target.value.trim().slice(0, 30); saveMain(); } }),
       h('label', { class: 'f' }, 'Tutor name'),
       h('input', { class: 'in', value: s.tutor, onchange: e => { S.settings.tutor = e.target.value.trim().slice(0, 20) || 'Sam'; saveMain(); } }),
+      h('label', { class: 'f' }, 'Reading theme'),
+      seg([['auto', 'Auto'], ['paper', 'Paper'], ['sepia', 'Sepia'], ['white', 'White'], ['dark', 'Dark']], s.theme || 'auto', v => { S.settings.theme = v; applyTheme(); set('theme', v); }),
+      h('div', { class: 'small muted', style: 'margin-top:6px' }, 'Auto: Paper by day, Dark when your device is in dark mode. Sepia is the warm Kindle-like tone.'),
       h('label', { class: 'f' }, 'Tutor attitude'),
       seg([['warm', 'Friendly'], ['dry', 'Dry'], ['sharp', 'Sharp']], s.tone || 'sharp', v => set('tone', v)),
       h('div', { class: 'small muted', style: 'margin-top:6px' }, 'Sharp: acid humor, pushback and provocation. It never targets feelings or anything you share vulnerably, and it softens by itself when something heavy comes up.'),

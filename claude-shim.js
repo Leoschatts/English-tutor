@@ -59,8 +59,8 @@
       if (!r.ok) throw err('server', 'Backup failed (' + r.status + ')');
       return r.json();
     },
-    async pull() {
-      const r = await req('/v1/backup', { method: 'GET' }, false);
+    async pull(ask) {
+      const r = await req('/v1/backup', { method: 'GET' }, !!ask);
       if (r.status === 404) return null;
       if (r.status === 501) throw err('backup_off', 'Cloud backup is not set up');
       if (!r.ok) throw err('server', 'Could not read the backup (' + r.status + ')');

@@ -32,6 +32,7 @@ const Store = {
     });
   },
   del(c, id) {
+    if (typeof S !== 'undefined' && S.prof && ['facts', 'people', 'stories', 'sessions'].includes(c)) { (S.prof.deleted ||= {})[c + ':' + id] = Date.now(); saveMain(); clearTimeout(S.delT); S.delT = setTimeout(() => cloudPush(true), 2000); }
     return this.enqueue(async () => {
       if (this.mode === 'cloud') { await this.db.doc(this.p('lists/' + c + '/' + id)).delete(); return; }
       this.lsSet(c, (this.lsGet(c) || []).filter(x => x.id !== id));

@@ -94,19 +94,18 @@ const PROF = { dims: {}, threads: [], trust: 5, streak: 0, lastDay: '', minutes:
   // finish -> cloud push
   for (let i = 0; i < 8; i++) { const inp = t.$('textarea'); if (!inp) break; inp.value = 'Reply number ' + i; inp.dispatchEvent(new t.w.Event('input')); t.$('.rb.send').click(); await sleep(150); }
   t.$('.finish .btn').click(); await sleep(1400);
-  const push = t.calls.find(c => c.u.endsWith('/v1/backup') && c.method === 'PUT');
+  const push = t.calls.filter(c => c.u.endsWith('/v1/backup') && c.method === 'PUT').pop();
   ok('app: session end pushes cloud backup', push && JSON.parse(push.body.data).app === 'english-sessions' && JSON.parse(push.body.data).sessions.length === 1);
   ok('app: last sync stored', t.w.localStorage.getItem('ef:syncAt') === '2026-12-20T22:00:00Z');
   t.$$('#tabs button')[2].click(); await sleep(80);
   ok('app: You shows cloud backup state', t.$$('.card').some(c => c.textContent.includes('Cloud backup is on')));
   ok('app: no page errors', t.errs.length === 0);
 
-  // fresh device: offers restore from cloud
+  // fresh device: history comes back by itself
   const backupData = JSON.stringify({ v: 1, app: 'english-sessions', main: { settings: { name: 'Leo', tutor: 'Sam' }, prof: { ...PROF } }, facts: [{ id: 'r1', dim: 'you', depth: 1, text: 'From cloud', ts: 1, sid: 's' }], people: [], stories: [], sessions: [] });
-  t = boot({ remote: { data: backupData, at: '2026-12-19T10:00:00Z' } }); await sleep(600);
-  ok('fresh device: restore offered', !!t.$('#overlay .dlg') && t.$('#overlay').textContent.includes('cloud backup'));
-  [...t.$$('#overlay button')].find(b => b.textContent === 'Restore').click(); await sleep(300);
-  ok('fresh device: restore writes data', JSON.parse(t.w.localStorage.getItem('ef:facts')).some(f => f.id === 'r1'));
+  t = boot({ remote: { data: backupData, at: '2026-12-19T10:00:00Z' } }); await sleep(900);
+  ok('fresh device: restored without a dialog', !t.$('#overlay .dlg') && JSON.parse(t.w.localStorage.getItem('ef:facts')).some(f => f.id === 'r1'));
+  ok('fresh device: welcome skipped', !t.$('.welcome'));
 
   // existing device: no unprompted dialog
   t = boot({ main: { settings: { name: 'Leo', tutor: 'Sam', news: false }, prof: PROF }, remote: { data: backupData, at: 'x' } }); await sleep(600);

@@ -43,6 +43,15 @@ Para mudar o app: edite `src/`, rode `npm run build` e `npm run check`. O CI fal
 - O backup na nuvem fica no **seu** KV da Cloudflare, sem criptografia própria. Se não quiser isso, não crie o KV: o backup volta a ser manual.
 - Conversas e perfil são enviados à API da Anthropic para gerar as respostas.
 
+## Vários aparelhos
+- Com o KV ligado, o histórico acompanha você: ao abrir, o app puxa a nuvem e mescla item por item (sessões, fatos, pessoas, histórias, prática, marcos); ao fim da sessão, envia de volta. Exclusões também viajam.
+- Aparelho novo: na primeira abertura o app pede o `APP_TOKEN` e já começa com seu histórico.
+- Ajustes (tema, voz, velocidade) são por aparelho, copiados só na primeira instalação.
+- Pensado para um aparelho de cada vez. Usando dois ao mesmo tempo, o último a sincronizar prevalece nos contadores.
+
+## Próximos passos
+- **Criptografar o backup no aparelho** (mapeado, não feito): hoje o backup fica legível no KV para quem tiver o `APP_TOKEN`. A ideia é cifrar com uma senha que só você sabe (AES-GCM, chave derivada por PBKDF2), digitada uma vez por aparelho. Se o token vazar, o perfil continua ilegível. Custo: se esquecer a senha, o backup da nuvem não pode ser recuperado.
+
 ## Limites conhecidos
 - **Microfone:** reconhecimento de voz do Safari; se falhar no modo app, use a tecla de microfone do teclado.
 - **Voz da tutora:** vozes do iOS. Baixe uma voz "Enhanced" em inglês em *Ajustes > Acessibilidade > Conteúdo Falado > Vozes*.

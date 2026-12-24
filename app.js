@@ -137,7 +137,7 @@ const TYPE_DESC = {
   evening: 'Evening wind-down: ask about their day, what went well, what was hard, and let them tell small stories.',
   free: 'Open conversation about anything they feel like talking about.'
 };
-const DEF_SETTINGS = { name: '', tutor: 'Sam', tone: 'sharp', news: true, topics: [], custom: [], level: 'B1', pt: true, auto: true, rate: 1, voice: '', voiceId: '', voiceStyle: 'warm', engine: 'device', cloudVoiceId: '', hide: false, autosend: false };
+const DEF_SETTINGS = { name: '', tutor: 'Sam', tone: 'sharp', news: true, topics: [], custom: [], level: 'B1', pt: true, auto: true, rate: 1, voice: '', voiceId: '', voiceStyle: 'warm', engine: 'device', cloudVoiceId: '', theme: 'auto', hide: false, autosend: false };
 const newProf = () => ({ dims: {}, threads: [], trust: 0, streak: 0, lastDay: '', minutes: 0, sessions: 0, done: {}, onboarded: false, hyp: null, pauseUntil: 0, practice: { patterns: {}, words: [] } });
 
 /* ---------- storage ---------- */
@@ -174,6 +174,7 @@ const Store = {
     });
   },
   del(c, id) {
+    if (typeof S !== 'undefined' && S.prof && ['facts', 'people', 'stories', 'sessions'].includes(c)) { (S.prof.deleted ||= {})[c + ':' + id] = Date.now(); saveMain(); clearTimeout(S.delT); S.delT = setTimeout(() => cloudPush(true), 2000); }
     return this.enqueue(async () => {
       if (this.mode === 'cloud') { await this.db.doc(this.p('lists/' + c + '/' + id)).delete(); return; }
       this.lsSet(c, (this.lsGet(c) || []).filter(x => x.id !== id));
@@ -309,6 +310,7 @@ function noteMistake(cr) {
   if (!k) return null;
   const p = (pr().patterns[k] ||= { n: 0, ok: 0 });
   p.n++; p.ok = 0; p.ex = { said: cr.said, better: cr.better }; p.last = Date.now();
+  if (pr().gone) delete pr().gone['p:' + k];
   return k;
 }
 function noteWords(list, sid) {
@@ -316,6 +318,7 @@ function noteWords(list, sid) {
   for (const v of list) {
     if (!v || !v.w || ws.some(x => x.w.toLowerCase() === v.w.toLowerCase())) continue;
     ws.push({ w: v.w, pt: v.pt || '', ts: Date.now(), sid, ...(v.fromPt ? { fromPt: true } : {}) });
+    if (pr().gone) delete pr().gone['w:' + v.w.trim().toLowerCase()];
   }
   if (ws.length > 40) ws.splice(0, ws.length - 40);
 }
@@ -348,11 +351,11 @@ function applyPractice(c, res, um, mistakeKey) {
     if (!said.includes(x.k) || x.k === mistakeKey) continue;
     const cur = p.patterns[x.k]; if (!cur) continue;
     cur.ok++; c.practiced.push(PATTERNS[x.k]);
-    if (cur.ok >= PRACTICE_DONE) delete p.patterns[x.k];
+    if (cur.ok >= PRACTICE_DONE) { delete p.patterns[x.k]; (p.gone ||= {})['p:' + x.k] = Date.now(); }
   }
   for (const x of tg.words) {
     if (!usedWord(x.w, um.text)) continue;
-    p.words = p.words.filter(y => y.w !== x.w); c.practiced.push('"' + x.w + '"');
+    p.words = p.words.filter(y => y.w !== x.w); (p.gone ||= {})['w:' + x.w.trim().toLowerCase()] = Date.now(); c.practiced.push('"' + x.w + '"');
   }
 }
 /* ---------- AI ---------- */
@@ -842,6 +845,101 @@ function backupSection() {
     } }, 'Restore from backup'));
 }
 
+/* ---------- reading theme ---------- */
+// auto: Paper by day, Dark when the device is in dark mode.
+const THEME_BG = { paper: '#F7F4EE', sepia: '#F3EAD7', white: '#FFFFFF', dark: '#0A0A0A' };
+function applyTheme() {
+  const t = (S.settings && S.settings.theme) || 'auto';
+  document.documentElement.dataset.theme = t;
+  const dark = t === 'dark' || (t === 'auto' && matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  const bg = dark ? THEME_BG.dark : THEME_BG[t] || THEME_BG.paper;
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', bg));
+}
+/* ---------- sync between devices (through the proxy's cloud backup) ---------- */
+// One person, one device at a time: on open, the app pulls the cloud copy and merges it item by item;
+// at the end of a session it pushes the merged result. Deletions travel as tombstones.
+const SYNC_COLLS = ['facts', 'people', 'stories', 'sessions'];
+const lc = t => String(t || '').trim().toLowerCase();
+function unionBy(a, b, key, pick) {
+  const m = new Map();
+  for (const x of [...(a || []), ...(b || [])]) { if (!x) continue; const k = key(x); const y = m.get(k); m.set(k, y ? pick(y, x) : x); }
+  return [...m.values()];
+}
+const newer = (f) => (x, y) => (f(y) > f(x) ? y : x);
+function mergeColl(c, a, b) {
+  if (c === 'facts') return unionBy(a, b, x => lc(x.text), newer(x => x.ts || 0));
+  if (c === 'stories') return unionBy(a, b, x => lc(x.title), (x, y) => ({ ...(y.ts > x.ts ? y : x), told: Math.max(x.told || 0, y.told || 0) }));
+  if (c === 'people') return unionBy(a, b, x => lc(x.name), (x, y) => ({ ...x, notes: unionBy(x.notes, y.notes, n => lc(n.text), newer(n => n.ts || 0)) }));
+  // sessions: a finished one beats an open one, then the longer one
+  return unionBy(a, b, x => x.id, (x, y) => (!!y.done !== !!x.done ? (y.done ? y : x) : ((y.messages || []).length > (x.messages || []).length ? y : x)));
+}
+function mergeProf(a, b) {
+  const p = { ...a };
+  const dims = { ...(a.dims || {}) };
+  for (const [k, v] of Object.entries(b.dims || {})) { const u = dims[k]; dims[k] = !u ? v : ((v.lastAsked || 0) > (u.lastAsked || 0) ? { ...u, ...v } : u); }
+  p.dims = dims;
+  p.threads = unionBy(a.threads, b.threads, t => t.id, (x, y) => ({ ...x, done: !!(x.done || y.done) }));
+  p.trust = Math.max(a.trust || 0, b.trust || 0);
+  if ((b.lastDay || '') > (a.lastDay || '') || (b.lastDay === a.lastDay && (b.streak || 0) > (a.streak || 0))) { p.lastDay = b.lastDay; p.streak = b.streak; }
+  p.bestStreak = Math.max(a.bestStreak || 0, b.bestStreak || 0, p.streak || 0);
+  for (const k of ['minutes', 'sessions', 'pauseUntil']) p[k] = Math.max(a[k] || 0, b[k] || 0);
+  p.done = { ...(b.done || {}), ...(a.done || {}) };
+  p.onboarded = !!(a.onboarded || b.onboarded);
+  p.hyp = a.hyp || b.hyp || null;
+  const ms = { ...(b.ms || {}) };
+  for (const [k, t] of Object.entries(a.ms || {})) ms[k] = ms[k] ? Math.min(ms[k], t) : t;
+  p.ms = ms;
+  p.deleted = { ...(b.deleted || {}), ...(a.deleted || {}) };
+  const pa = a.practice || {}, pb = b.practice || {};
+  const gone = { ...(pb.gone || {}), ...(pa.gone || {}) };
+  const patterns = { ...(pb.patterns || {}) };
+  for (const [k, v] of Object.entries(pa.patterns || {})) patterns[k] = !patterns[k] || (v.last || 0) >= (patterns[k].last || 0) ? v : patterns[k];
+  for (const k of Object.keys(patterns)) if (gone['p:' + k] && gone['p:' + k] >= (patterns[k].last || 0)) delete patterns[k];
+  const words = unionBy(pa.words, pb.words, w => lc(w.w), newer(w => w.ts || 0)).filter(w => !(gone['w:' + lc(w.w)] >= (w.ts || 0))).sort((x, y) => (x.ts || 0) - (y.ts || 0)).slice(-40);
+  p.practice = { patterns, words, gone };
+  p.news = { urls: [...new Set([...((b.news || {}).urls || []), ...((a.news || {}).urls || [])])].slice(-30), topic: (a.news || {}).topic || (b.news || {}).topic || '' };
+  return p;
+}
+// local wins on settings (they are per device), except on a device that was never set up
+function mergeAll(local, remote) {
+  const fresh = !local.main.prof.onboarded;
+  const out = { main: { settings: fresh ? { ...remote.main.settings, voiceId: '' } : local.main.settings, prof: mergeProf(local.main.prof, remote.main.prof || {}) } };
+  const dead = out.main.prof.deleted || {};
+  for (const c of SYNC_COLLS) out[c] = mergeColl(c, local[c], remote[c] || []).filter(x => !(dead[c + ':' + x.id]));
+  return out;
+}
+function snapshot() { return { main: { settings: S.settings, prof: S.prof }, facts: S.facts, people: S.people, stories: S.stories, sessions: S.sessions }; }
+async function applySnapshot(d) {
+  S.settings = { ...DEF_SETTINGS, ...d.main.settings }; S.prof = { ...newProf(), ...d.main.prof };
+  for (const c of SYNC_COLLS) S[c] = d[c];
+  Store.setMain({ settings: S.settings, prof: S.prof });
+  for (const c of SYNC_COLLS) { if (Store.mode === 'local') Store.lsSet(c, d[c]); else for (const o of d[c]) Store.put(c, o); }
+  await Store.q;
+  recalcDims(); applyTheme();
+}
+async function syncNow({ ask = false, quiet = true } = {}) {
+  if (!S.bk || S.syncing || S.cur) return false;   // never under an open session
+  S.syncing = true;
+  try {
+    let b = null;
+    try { b = await S.bk.pull(ask); } catch (e) { if (e && e.code === 'backup_off') S.bk = null; return false; }
+    if (b && b.data) {
+      let remote; try { remote = JSON.parse(b.data); } catch { remote = null; }
+      if (remote && remote.app === 'english-sessions' && remote.main) {
+        const before = JSON.stringify(snapshot());
+        const merged = mergeAll(snapshot(), remote);
+        if (JSON.stringify(merged) !== before) {
+          await applySnapshot(merged);
+          if (S.screen === 'tabs' || S.screen === 'welcome') render();
+          if (!quiet) toast('Synced with your other device.');
+        }
+      }
+    }
+    await cloudPush(true);
+    try { localStorage.setItem('ef:pulledAt', String(Date.now())); } catch { /* ignore */ }
+    return true;
+  } finally { S.syncing = false; }
+}
 function newsSection(set) {
   const s = S.settings, chosen = new Set(s.topics || []), n = topicList().length;
   const toggle = id => {
@@ -980,10 +1078,10 @@ function viewYou() {
     pats.length || pp.words.length ? [
       pats.map(([k, v]) => h('div', { class: 'fact' },
         h('span', null, PATTERNS[k], h('span', { class: 'small muted' }, ` \u00b7 ${v.n} mistake${v.n === 1 ? '' : 's'}, ${v.ok}/${PRACTICE_DONE} right` + (v.ex ? ` \u00b7 "${v.ex.better}"` : ''))),
-        x('Stop practicing this', () => { delete pr().patterns[k]; saveMain(); }))),
+        x('Stop practicing this', () => { delete pr().patterns[k]; (pr().gone ||= {})['p:' + k] = Date.now(); saveMain(); }))),
       pp.words.slice().reverse().map(wd => h('div', { class: 'fact' },
         h('span', null, wd.w, wd.pt ? h('span', { class: 'small muted' }, ' \u00b7 ' + wd.pt) : null),
-        x('Stop practicing this', () => { pr().words = pr().words.filter(y => y.w !== wd.w); saveMain(); })))]
+        x('Stop practicing this', () => { pr().words = pr().words.filter(y => y.w !== wd.w); (pr().gone ||= {})['w:' + wd.w.trim().toLowerCase()] = Date.now(); saveMain(); })))]
       : h('div', { class: 'small muted' }, 'Nothing yet. Mistakes and new words from your sessions show up here.'),
     h('div', { class: 'small muted', style: 'margin-top:8px' }, `${s.tutor} brings these back in conversation. A mistake leaves after ${PRACTICE_DONE} correct uses; a word leaves when you use it.`));
 
@@ -1004,6 +1102,9 @@ function viewYou() {
       h('input', { class: 'in', value: s.name, onchange: e => { S.settings.name = e.target.value.trim().slice(0, 30); saveMain(); } }),
       h('label', { class: 'f' }, 'Tutor name'),
       h('input', { class: 'in', value: s.tutor, onchange: e => { S.settings.tutor = e.target.value.trim().slice(0, 20) || 'Sam'; saveMain(); } }),
+      h('label', { class: 'f' }, 'Reading theme'),
+      seg([['auto', 'Auto'], ['paper', 'Paper'], ['sepia', 'Sepia'], ['white', 'White'], ['dark', 'Dark']], s.theme || 'auto', v => { S.settings.theme = v; applyTheme(); set('theme', v); }),
+      h('div', { class: 'small muted', style: 'margin-top:6px' }, 'Auto: Paper by day, Dark when your device is in dark mode. Sepia is the warm Kindle-like tone.'),
       h('label', { class: 'f' }, 'Tutor attitude'),
       seg([['warm', 'Friendly'], ['dry', 'Dry'], ['sharp', 'Sharp']], s.tone || 'sharp', v => set('tone', v)),
       h('div', { class: 'small muted', style: 'margin-top:6px' }, 'Sharp: acid humor, pushback and provocation. It never targets feelings or anything you share vulnerably, and it softens by itself when something heavy comes up.'),
@@ -1316,7 +1417,7 @@ function finishSession() {
   persistSession(); saveMain();
   S.sum = c; S.cur = null; S.screen = 'summary'; render();
   setTimeout(checkMilestones, 400);
-  setTimeout(() => cloudPush(), 800); // after the debounced save
+  setTimeout(() => syncNow(), 800); // after the debounced save: pull, merge, push
 }
 
 function viewSummary(c) {
@@ -1516,11 +1617,18 @@ async function boot() {
     S.sessions = await Store.list('sessions');
   } catch (e) { console.warn('load failed', e); }
   Store.dirty = false;
+  applyTheme();
+  try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch { /* ignore */ }
   render();
   S.bk = await cap('backup');
   if (S.bk) {
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') cloudPush(); });
-    if (!S.prof.onboarded && !S.facts.length && !S.sessions.length) offerCloudRestore(); // new device
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') cloudPush();
+      else if (Date.now() - (+localStorage.getItem('ef:pulledAt') || 0) > 120000) syncNow();
+    });
+    // a new device asks for the access code right away, so it starts from your history, not from zero
+    const fresh = !S.prof.onboarded && !S.facts.length && !S.sessions.length;
+    syncNow({ ask: fresh, quiet: !fresh }).then(ok => { if (ok && fresh && S.prof.onboarded) toast('Welcome back. Your history is here.'); });
   }
 }
 boot();
