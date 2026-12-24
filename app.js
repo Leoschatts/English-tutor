@@ -27,12 +27,20 @@ function h(tag, attrs, ...kids) {
   for (const k of kids.flat(Infinity)) if (k != null && k !== false) el.append(k.nodeType ? k : document.createTextNode(String(k)));
   return el;
 }
+// Signal E: the spine is the baseline, the three arms are amplitudes.
+function logo(size, cls) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 48 48'); s.setAttribute('width', size); s.setAttribute('height', size);
+  s.setAttribute('class', 'logo' + (cls ? ' ' + cls : '')); s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'English Sessions');
+  s.innerHTML = '<rect x="9" y="9" width="3.6" height="30" rx="1.8"/><rect class="arm" x="9" y="9" width="30" height="5.4" rx="2.7"/><rect class="arm a2" x="9" y="21.3" width="19" height="5.4" rx="2.7"/><rect class="arm a3" x="9" y="33.6" width="25" height="5.4" rx="2.7"/>';
+  return s;
+}
 const P = {
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   send: '<path d="M12 19V5M5 12l7-7 7 7"/>',
-  speaker: '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/>',
-  home: '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
-  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  speaker: '<path d="M6 10v4"/><path d="M10 7v10"/><path d="M14 9v6"/><path d="M18 11v2"/>',
+  home: '<path d="M6 12h2M10 8v8M14 5v14M18 10v4"/>',
+  clock: '<path d="M5 19v-6M10 19V8M15 19v-8M20 19V5"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   check: '<path d="M5 12l5 5 9-10"/>',
@@ -632,7 +640,13 @@ async function toggleMic() {
   });
 }
 function wireTts() {
-  S.tts?.onState?.(({ state }) => document.body.classList.toggle('speaking', state === 'speaking'));
+  S.tts?.onState?.(({ state }) => {
+    const on = state === 'speaking';
+    document.body.classList.toggle('speaking', on);
+    document.querySelectorAll('.spk.live').forEach(b => b.classList.remove('live'));
+    if (on && S.speakBtn && S.speakBtn.isConnected) S.speakBtn.classList.add('live'); // the button becomes a live meter
+  });
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.spk'); if (b) S.speakBtn = b; }, true);
 }
 function wireDict() {
   const d = S.dict; if (!d) return;
@@ -705,7 +719,8 @@ function viewWelcome() {
   const drawLv = () => lv.replaceChildren(levelPicker(level, v => { level = v; drawLv(); }));
   drawLv();
   return h('div', { class: 'welcome' },
-    h('h1', { class: 'serif' }, 'Let\'s talk every day.'),
+    logo(44, 'live'),
+    h('h1', null, 'Let\'s talk every day.'),
     h('div', { class: 'muted' }, 'Short English sessions that feel like chatting with a friend. Answer by typing or by voice.'),
     h('ul', null,
       h('li', null, 'One session a day: a quick check-in, then a real-life scenario.'),
@@ -733,8 +748,9 @@ function viewHome() {
     .sort((a, b) => b.startedAt - a.startedAt)[0];
   const known = S.facts.length + S.stories.length + S.people.reduce((a, x) => a + x.notes.length, 0);
   return h('div', { class: 'page' },
+    h('div', { class: 'brandrow' }, logo(26), h('span', { class: 'mono' }, new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase())),
     h('div', { class: 'top' },
-      h('h1', { class: 'serif' }, hello + (s.name ? ', ' + s.name : '') + '.'),
+      h('h1', null, hello + (s.name ? ', ' + s.name : '') + '.'),
       h('div', { class: 'chips' },
         h('span', { class: 'chip' }, ico('flame'), streakNow() + ' day streak'),
         h('span', { class: 'chip' }, todayDone ? 'Today: done' : 'Today: open'),
@@ -742,15 +758,15 @@ function viewHome() {
     resume ? h('button', { class: 'card slot', onclick: () => resumeSession(resume) },
       h('div', { class: 'slot-t' }, h('span', { class: 'serif' }, 'Continue: ' + resume.title), h('span', { class: 'min' }, resume.turns + '/' + resume.target)),
       h('div', { class: 'muted' }, 'Pick up where you left off')) : null,
-    h('h2', null, 'Today\'s session'),
     todayDone
       ? h(doneSess ? 'button' : 'div', { class: 'card slot done', onclick: doneSess ? () => { S.sum = doneSess; S.screen = 'summary'; render(); } : null },
         h('div', { class: 'slot-t' }, h('span', { class: 'serif' }, 'Done for today'), h('span', { class: 'min' }, 'next one tomorrow')),
         h('div', { class: 'muted' }, doneSess ? 'Tap to review your summary' : 'See you tomorrow'),
         h('span', { class: 'badge' }, ico('check'), 'Completed'))
-      : h('button', { class: 'card slot', onclick: () => startSession({ slot: 'daily', type: 'daily', title: 'Today\'s session', scenario: sc, target: SLOTS[0].turns }) },
-        h('div', { class: 'slot-t' }, h('span', { class: 'serif' }, 'Check-in + real-life scenario'), h('span', { class: 'min' }, '~' + SLOTS[0].min + ' min')),
-        h('div', { class: 'muted' }, 'Starts with a quick check-in, then: ' + sc.charAt(0).toLowerCase() + sc.slice(1))),
+      : h('button', { class: 'card slot hero', onclick: () => startSession({ slot: 'daily', type: 'daily', title: 'Today\'s session', scenario: sc, target: SLOTS[0].turns }) },
+        h('div', { class: 'hero-top' }, h('span', { class: 'mono' }, 'TODAY\'S SESSION · ~' + SLOTS[0].min + ' MIN'), h('span', { class: 'sig', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'))),
+        h('div', { class: 'serif hero-t' }, 'A quick check-in, then: ' + sc.charAt(0).toLowerCase() + sc.slice(1)),
+        h('span', { class: 'hero-go' }, 'Start')),
     h('button', { class: 'card slot', style: 'opacity:.8', onclick: () => startSession({ slot: 'free', type: 'free', title: 'Free chat', scenario: '', target: 8 }) },
       h('div', { class: 'slot-t' }, h('span', { class: 'serif' }, 'Extra: free chat'), h('span', { class: 'min' }, 'optional')),
       h('div', { class: 'muted' }, 'Talk about anything. Does not count toward your streak.')),
@@ -1021,10 +1037,10 @@ function setBusy(b) { S.busy = b; syncSend(); }
 function viewChat() {
   const c = S.cur, s = S.settings;
   ui.els = new Map();
-  ui.prog = h('i');
+  ui.prog = h('div', { class: 'pbars', 'aria-hidden': 'true' });
   ui.thread = h('div', { class: 'thread' });
   ui.live = h('div', { class: 'live' });
-  ui.inp = h('textarea', { rows: '1', placeholder: 'Type your answer, or tap the mic', 'aria-label': 'Your answer' });
+  ui.inp = h('textarea', { rows: '1', placeholder: 'Type or tap the mic', 'aria-label': 'Your answer' });
   ui.mic = h('button', { class: 'rb', 'aria-label': 'Speak', onclick: toggleMic }, ico('mic'));
   ui.send = h('button', { class: 'rb send', 'aria-label': 'Send', disabled: true, onclick: () => sendMessage() }, ico('send'));
   ui.hint = h('div', { class: 'hint' });
@@ -1040,7 +1056,7 @@ function viewChat() {
   const root = h('section', { class: 'chat' },
     h('div', { class: 'chat-h' },
       h('button', { class: 'ib', 'aria-label': 'Leave session', onclick: leaveSession }, ico('back')),
-      h('div', { class: 'ttl' }, h('b', null, c.title), h('div', { class: 'prog' }, ui.prog)),
+      h('div', { class: 'ttl' }, h('b', null, c.title), ui.prog), h('span', { class: 'pcount' }),
       eye),
     ui.thread, ui.foot);
   if (c.hook) ui.thread.appendChild(newsCard(c.hook));
@@ -1051,14 +1067,23 @@ function viewChat() {
   setTimeout(scrollEnd, 0);
   return root;
 }
-function updateProg() { if (ui.prog) ui.prog.style.width = Math.min(100, S.cur.turns / S.cur.target * 100) + '%'; }
+// Session progress as a waveform: one bar per reply, its height the length of the answer.
+function updateProg() {
+  if (!ui.prog || !S.cur) return;
+  const c = S.cur, said = c.messages.filter(m => m.role === 'user');
+  ui.prog.replaceChildren(...Array.from({ length: c.target }, (_, i) => {
+    const w = said[i] ? words(said[i].text) : 0;
+    return h('i', { class: said[i] ? 'on' : '', style: `height:${said[i] ? Math.round(5 + Math.min(1, w / 30) * 9) : 8}px` });
+  }));
+  const pc = ui.prog.closest('.chat-h')?.querySelector('.pcount'); if (pc) pc.textContent = `${Math.min(c.turns, c.target)}/${c.target}`;
+}
 
 function addTutor(m, speak) {
   const t = h('p', { class: 't' + (S.settings.hide ? ' veil' : ''), onclick: e => e.currentTarget.classList.remove('veil') }, m.text);
   const el = h('div', { class: 'msg tutor' }, h('div', { class: 'av' }, (S.settings.tutor[0] || 'S').toUpperCase()),
     h('div', { class: 'body' }, t, S.tts ? h('button', { class: 'spk', onclick: () => speakToggle(m.id, m.text, m.speech) }, ico('speaker'), 'Listen') : null));
   ui.thread.append(el); scrollEnd();
-  if (speak && S.settings.auto) say(m.text, m.speech);
+  if (speak && S.settings.auto) { S.speakBtn = el.querySelector('.spk'); S.speakKey = m.id; say(m.text, m.speech); }
 }
 function addUser(m) {
   const el = h('div', { class: 'msg user' }, h('div', { class: 'bub' }, m.text, m.voice ? ico('mic') : null));
@@ -1070,7 +1095,7 @@ function addUser(m) {
 function addTip(m) {
   const el = ui.els.get(m.id); if (!el) return;
   const c = m.correction;
-  el.after(h('div', { class: 'tip' }, h('div', { class: 'lab' }, 'Say it more naturally'),
+  el.after(h('div', { class: 'tip' }, h('div', { class: 'lab' }, 'Say it better'),
     h('div', null, h('s', null, c.said), ' \u2192 ', h('b', null, c.better)),
     c.why ? h('div', { class: 'why' }, c.why) : null,
     S.tts ? h('button', { class: 'spk', onclick: () => speakToggle('tip' + m.id, c.better) }, ico('speaker'), 'Hear it') : null));
@@ -1079,13 +1104,13 @@ function addTip(m) {
 function addWordCard(m, w) {
   const el = ui.els.get(m.id); if (!el) return;
   let after = el; while (after.nextElementSibling && after.nextElementSibling.matches('.tip, .newword')) after = after.nextElementSibling;
-  after.after(h('div', { class: 'newword' }, h('div', { class: 'lab' }, 'New word'),
+  after.after(h('div', { class: 'newword' }, h('div', { class: 'lab' }, ico('speaker'), 'New word'),
     h('div', { class: 'nw-w' }, h('span', { class: 'muted' }, w.pt), ' \u2192 ', h('b', null, w.w)),
     w.ex ? h('div', { class: 'why' }, w.ex) : null,
     w.note ? h('div', { class: 'why' }, w.note) : null,
     S.tts ? h('button', { class: 'spk', onclick: () => speakToggle('nw' + m.id + w.w, w.ex || w.w) }, ico('speaker'), 'Hear it') : null));
 }
-function addTyping() { const el = h('div', { class: 'msg tutor' }, h('div', { class: 'av' }, (S.settings.tutor[0] || 'S').toUpperCase()), h('div', { class: 'typing' }, h('i'), h('i'), h('i'))); ui.thread.append(el); scrollEnd(); return el; }
+function addTyping() { const el = h('div', { class: 'msg tutor' }, h('div', { class: 'av' }, (S.settings.tutor[0] || 'S').toUpperCase()), h('div', { class: 'typing', role: 'status', 'aria-label': 'Thinking' }, h('i'), h('i'), h('i'))); ui.thread.append(el); scrollEnd(); return el; }
 function addError(e) {
   const noAi = e && e.message === 'no-ai';
   const known = e && ['network', 'rate_limited', 'not_granted', 'server', 'not_configured'].includes(e.code);

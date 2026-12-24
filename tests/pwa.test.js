@@ -42,7 +42,7 @@ const { ok, done } = require('./lib');
   w.eval(fs.readFileSync(base + 'app.js', 'utf8'));
   await sleep(400);
   const $$ = s => [...w.document.querySelectorAll(s)];
-  $$('.card.slot').find(x => x.textContent.includes('Check-in')).click(); await sleep(500);
+  $$('.card.slot').find(x => /check-in/i.test(x.textContent)).click(); await sleep(500);
   ok('app opens a session through the shim', $$('.msg.tutor').length === 1 && $$('.msg.tutor')[0].textContent.includes('Hey Leo'));
   ok('request goes to proxy with token, fenced JSON parsed', calls.length === 1 && calls[0].u === 'https://w.dev/v1/sample' && calls[0].h['x-app-token'] === 'abc123' && calls[0].o.webSearch === false);
   ok('token stored locally', w.localStorage.getItem('ef:token') === 'abc123');

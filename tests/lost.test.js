@@ -5,7 +5,7 @@ const { sleep, ok, E, page, done } = require('./lib');
   t.w.localStorage.setItem('ef:main', JSON.stringify({ settings: { name: 'Leo', tutor: 'Sam', news: false }, prof: { dims: {}, threads: [], trust: 5, streak: 0, lastDay: '', minutes: 0, sessions: 1, done: {}, onboarded: true, hyp: null, pauseUntil: 0 } }));
   t.w.claude = { use: async nm => nm === 'sample' ? { json: async p => { prompts.push(p); n++; if (n === 2 || n === 3) throw Object.assign(new Error('x'), { code: 'server', message: 'The tutor is unavailable (502).' }); return E({ reply: 'reply ' + n }); } } : null };
   t.run('app.js'); await sleep(300);
-  t.$$('.card.slot').find(x => x.textContent.includes('Check-in')).click(); await sleep(250);
+  t.$$('.card.slot').find(x => /check-in/i.test(x.textContent)).click(); await sleep(250);
   const say = async x => { const i = t.$('textarea'); i.value = x; i.dispatchEvent(new t.w.Event('input')); t.$('.rb.send').click(); await sleep(200); };
   await say('First message about Carol');   // fails (n=2)
   await say('Can you repeat?');             // fails (n=3)

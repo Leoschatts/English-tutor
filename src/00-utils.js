@@ -25,12 +25,20 @@ function h(tag, attrs, ...kids) {
   for (const k of kids.flat(Infinity)) if (k != null && k !== false) el.append(k.nodeType ? k : document.createTextNode(String(k)));
   return el;
 }
+// Signal E: the spine is the baseline, the three arms are amplitudes.
+function logo(size, cls) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 48 48'); s.setAttribute('width', size); s.setAttribute('height', size);
+  s.setAttribute('class', 'logo' + (cls ? ' ' + cls : '')); s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'English Sessions');
+  s.innerHTML = '<rect x="9" y="9" width="3.6" height="30" rx="1.8"/><rect class="arm" x="9" y="9" width="30" height="5.4" rx="2.7"/><rect class="arm a2" x="9" y="21.3" width="19" height="5.4" rx="2.7"/><rect class="arm a3" x="9" y="33.6" width="25" height="5.4" rx="2.7"/>';
+  return s;
+}
 const P = {
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   send: '<path d="M12 19V5M5 12l7-7 7 7"/>',
-  speaker: '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/>',
-  home: '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
-  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  speaker: '<path d="M6 10v4"/><path d="M10 7v10"/><path d="M14 9v6"/><path d="M18 11v2"/>',
+  home: '<path d="M6 12h2M10 8v8M14 5v14M18 10v4"/>',
+  clock: '<path d="M5 19v-6M10 19V8M15 19v-8M20 19V5"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   check: '<path d="M5 12l5 5 9-10"/>',

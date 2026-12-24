@@ -25,7 +25,7 @@ const good = { found: true, headline: 'Sinner wins in Turin', source: 'Reuters',
 (async () => {
   // 1: hook found
   let t = boot({ settings: { news: true, topics: ['tennis'], custom: ['Wine'] }, search: good });
-  await sleep(300); t.$$('.card.slot').find(x => x.textContent.includes('Check-in')).click(); await sleep(600);
+  await sleep(300); t.$$('.card.slot').find(x => /check-in/i.test(x.textContent)).click(); await sleep(600);
   const sp = t.calls.find(c => c.o && c.o.webSearch), op = t.calls.find(c => !(c.o && c.o.webSearch));
   ok('search call made with webSearch', !!sp);
   ok('search prompt has topic and no personal data', sp && /Tennis|Wine/.test(sp.p) && !sp.p.includes('Leo') && !sp.p.includes('coffee') && !sp.p.includes('Sam'));
@@ -39,7 +39,7 @@ const good = { found: true, headline: 'Sinner wins in Turin', source: 'Reuters',
   // 2: unsafe url / not found -> normal opener
   for (const [label, bad] of [['http url', { ...good, url: 'http://x.com/a' }], ['javascript url', { ...good, url: 'javascript:alert(1)' }], ['not found', { found: false }]]) {
     t = boot({ settings: { news: true, topics: ['tennis'] }, search: bad });
-    await sleep(300); t.$$('.card.slot').find(x => x.textContent.includes('Check-in')).click(); await sleep(600);
+    await sleep(300); t.$$('.card.slot').find(x => /check-in/i.test(x.textContent)).click(); await sleep(600);
     const o = t.calls.find(c => !(c.o && c.o.webSearch));
     ok('no hook: ' + label, !t.$('.news') && o && !o.p.includes('NEWS HOOK (from'));
   }
@@ -47,15 +47,15 @@ const good = { found: true, headline: 'Sinner wins in Turin', source: 'Reuters',
   t = boot({ settings: { news: true, topics: [] }, search: good });
   await sleep(300);
   ok('home nudge shown without topics', t.$$('.card.slot').some(x => x.textContent.includes('Choose your news topics')));
-  t.$$('.card.slot').find(x => x.textContent.includes('Check-in')).click(); await sleep(600);
+  t.$$('.card.slot').find(x => /check-in/i.test(x.textContent)).click(); await sleep(600);
   ok('no search without topics', !t.calls.some(c => c.o && c.o.webSearch));
   // 4: webSearch unavailable
   t = boot({ settings: { news: true, topics: ['tennis'] }, search: good, webSearch: false });
-  await sleep(300); t.$$('.card.slot').find(x => x.textContent.includes('Check-in')).click(); await sleep(600);
+  await sleep(300); t.$$('.card.slot').find(x => /check-in/i.test(x.textContent)).click(); await sleep(600);
   ok('no search call when unavailable, session still opens', !t.calls.some(c => c.o && c.o.webSearch) && t.$$('.msg.tutor').length === 1);
   // 5: toggle off
   t = boot({ settings: { news: false, topics: ['tennis'] }, search: good });
-  await sleep(300); t.$$('.card.slot').find(x => x.textContent.includes('Check-in')).click(); await sleep(600);
+  await sleep(300); t.$$('.card.slot').find(x => /check-in/i.test(x.textContent)).click(); await sleep(600);
   ok('toggle off: no search', !t.calls.some(c => c.o && c.o.webSearch));
   // 6: You UI: pick, cap, custom, preview
   t = boot({ settings: { news: true, topics: [] }, search: good });

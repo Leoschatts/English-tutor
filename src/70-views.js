@@ -47,7 +47,8 @@ function viewWelcome() {
   const drawLv = () => lv.replaceChildren(levelPicker(level, v => { level = v; drawLv(); }));
   drawLv();
   return h('div', { class: 'welcome' },
-    h('h1', { class: 'serif' }, 'Let\'s talk every day.'),
+    logo(44, 'live'),
+    h('h1', null, 'Let\'s talk every day.'),
     h('div', { class: 'muted' }, 'Short English sessions that feel like chatting with a friend. Answer by typing or by voice.'),
     h('ul', null,
       h('li', null, 'One session a day: a quick check-in, then a real-life scenario.'),
@@ -75,8 +76,9 @@ function viewHome() {
     .sort((a, b) => b.startedAt - a.startedAt)[0];
   const known = S.facts.length + S.stories.length + S.people.reduce((a, x) => a + x.notes.length, 0);
   return h('div', { class: 'page' },
+    h('div', { class: 'brandrow' }, logo(26), h('span', { class: 'mono' }, new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase())),
     h('div', { class: 'top' },
-      h('h1', { class: 'serif' }, hello + (s.name ? ', ' + s.name : '') + '.'),
+      h('h1', null, hello + (s.name ? ', ' + s.name : '') + '.'),
       h('div', { class: 'chips' },
         h('span', { class: 'chip' }, ico('flame'), streakNow() + ' day streak'),
         h('span', { class: 'chip' }, todayDone ? 'Today: done' : 'Today: open'),
@@ -84,15 +86,15 @@ function viewHome() {
     resume ? h('button', { class: 'card slot', onclick: () => resumeSession(resume) },
       h('div', { class: 'slot-t' }, h('span', { class: 'serif' }, 'Continue: ' + resume.title), h('span', { class: 'min' }, resume.turns + '/' + resume.target)),
       h('div', { class: 'muted' }, 'Pick up where you left off')) : null,
-    h('h2', null, 'Today\'s session'),
     todayDone
       ? h(doneSess ? 'button' : 'div', { class: 'card slot done', onclick: doneSess ? () => { S.sum = doneSess; S.screen = 'summary'; render(); } : null },
         h('div', { class: 'slot-t' }, h('span', { class: 'serif' }, 'Done for today'), h('span', { class: 'min' }, 'next one tomorrow')),
         h('div', { class: 'muted' }, doneSess ? 'Tap to review your summary' : 'See you tomorrow'),
         h('span', { class: 'badge' }, ico('check'), 'Completed'))
-      : h('button', { class: 'card slot', onclick: () => startSession({ slot: 'daily', type: 'daily', title: 'Today\'s session', scenario: sc, target: SLOTS[0].turns }) },
-        h('div', { class: 'slot-t' }, h('span', { class: 'serif' }, 'Check-in + real-life scenario'), h('span', { class: 'min' }, '~' + SLOTS[0].min + ' min')),
-        h('div', { class: 'muted' }, 'Starts with a quick check-in, then: ' + sc.charAt(0).toLowerCase() + sc.slice(1))),
+      : h('button', { class: 'card slot hero', onclick: () => startSession({ slot: 'daily', type: 'daily', title: 'Today\'s session', scenario: sc, target: SLOTS[0].turns }) },
+        h('div', { class: 'hero-top' }, h('span', { class: 'mono' }, 'TODAY\'S SESSION · ~' + SLOTS[0].min + ' MIN'), h('span', { class: 'sig', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'))),
+        h('div', { class: 'serif hero-t' }, 'A quick check-in, then: ' + sc.charAt(0).toLowerCase() + sc.slice(1)),
+        h('span', { class: 'hero-go' }, 'Start')),
     h('button', { class: 'card slot', style: 'opacity:.8', onclick: () => startSession({ slot: 'free', type: 'free', title: 'Free chat', scenario: '', target: 8 }) },
       h('div', { class: 'slot-t' }, h('span', { class: 'serif' }, 'Extra: free chat'), h('span', { class: 'min' }, 'optional')),
       h('div', { class: 'muted' }, 'Talk about anything. Does not count toward your streak.')),

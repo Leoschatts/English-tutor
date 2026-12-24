@@ -49,7 +49,7 @@ const { ROOT, sleep, ok, E, page, done } = require('./lib');
   t.$$('button').find(b => b.textContent.includes('Sample (free)')).click(); await sleep(30);
   ok('free sample plays the preview file, no credits', played.includes('https://x/p.mp3') && sentTts.length === 0);
   t.$$('#tabs button')[0].click(); await sleep(50);
-  t.$$('.card.slot').find(x => x.textContent.includes('Check-in')).click(); await sleep(300);
+  t.$$('.card.slot').find(x => /check-in/i.test(x.textContent)).click(); await sleep(300);
   ok('laugh rule in prompt with natural voice', prompts[0].includes('[laughs], [chuckles] or [laughs softly]'));
   const say = async x => { const i = t.$('textarea'); i.value = x; i.dispatchEvent(new t.w.Event('input')); t.$('.rb.send').click(); await sleep(250); };
   await say('I bought Sicilian wine.');

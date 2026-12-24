@@ -7,10 +7,10 @@ function setBusy(b) { S.busy = b; syncSend(); }
 function viewChat() {
   const c = S.cur, s = S.settings;
   ui.els = new Map();
-  ui.prog = h('i');
+  ui.prog = h('div', { class: 'pbars', 'aria-hidden': 'true' });
   ui.thread = h('div', { class: 'thread' });
   ui.live = h('div', { class: 'live' });
-  ui.inp = h('textarea', { rows: '1', placeholder: 'Type your answer, or tap the mic', 'aria-label': 'Your answer' });
+  ui.inp = h('textarea', { rows: '1', placeholder: 'Type or tap the mic', 'aria-label': 'Your answer' });
   ui.mic = h('button', { class: 'rb', 'aria-label': 'Speak', onclick: toggleMic }, ico('mic'));
   ui.send = h('button', { class: 'rb send', 'aria-label': 'Send', disabled: true, onclick: () => sendMessage() }, ico('send'));
   ui.hint = h('div', { class: 'hint' });
@@ -26,7 +26,7 @@ function viewChat() {
   const root = h('section', { class: 'chat' },
     h('div', { class: 'chat-h' },
       h('button', { class: 'ib', 'aria-label': 'Leave session', onclick: leaveSession }, ico('back')),
-      h('div', { class: 'ttl' }, h('b', null, c.title), h('div', { class: 'prog' }, ui.prog)),
+      h('div', { class: 'ttl' }, h('b', null, c.title), ui.prog), h('span', { class: 'pcount' }),
       eye),
     ui.thread, ui.foot);
   if (c.hook) ui.thread.appendChild(newsCard(c.hook));
@@ -37,14 +37,23 @@ function viewChat() {
   setTimeout(scrollEnd, 0);
   return root;
 }
-function updateProg() { if (ui.prog) ui.prog.style.width = Math.min(100, S.cur.turns / S.cur.target * 100) + '%'; }
+// Session progress as a waveform: one bar per reply, its height the length of the answer.
+function updateProg() {
+  if (!ui.prog || !S.cur) return;
+  const c = S.cur, said = c.messages.filter(m => m.role === 'user');
+  ui.prog.replaceChildren(...Array.from({ length: c.target }, (_, i) => {
+    const w = said[i] ? words(said[i].text) : 0;
+    return h('i', { class: said[i] ? 'on' : '', style: `height:${said[i] ? Math.round(5 + Math.min(1, w / 30) * 9) : 8}px` });
+  }));
+  const pc = ui.prog.closest('.chat-h')?.querySelector('.pcount'); if (pc) pc.textContent = `${Math.min(c.turns, c.target)}/${c.target}`;
+}
 
 function addTutor(m, speak) {
   const t = h('p', { class: 't' + (S.settings.hide ? ' veil' : ''), onclick: e => e.currentTarget.classList.remove('veil') }, m.text);
   const el = h('div', { class: 'msg tutor' }, h('div', { class: 'av' }, (S.settings.tutor[0] || 'S').toUpperCase()),
     h('div', { class: 'body' }, t, S.tts ? h('button', { class: 'spk', onclick: () => speakToggle(m.id, m.text, m.speech) }, ico('speaker'), 'Listen') : null));
   ui.thread.append(el); scrollEnd();
-  if (speak && S.settings.auto) say(m.text, m.speech);
+  if (speak && S.settings.auto) { S.speakBtn = el.querySelector('.spk'); S.speakKey = m.id; say(m.text, m.speech); }
 }
 function addUser(m) {
   const el = h('div', { class: 'msg user' }, h('div', { class: 'bub' }, m.text, m.voice ? ico('mic') : null));
@@ -56,7 +65,7 @@ function addUser(m) {
 function addTip(m) {
   const el = ui.els.get(m.id); if (!el) return;
   const c = m.correction;
-  el.after(h('div', { class: 'tip' }, h('div', { class: 'lab' }, 'Say it more naturally'),
+  el.after(h('div', { class: 'tip' }, h('div', { class: 'lab' }, 'Say it better'),
     h('div', null, h('s', null, c.said), ' \u2192 ', h('b', null, c.better)),
     c.why ? h('div', { class: 'why' }, c.why) : null,
     S.tts ? h('button', { class: 'spk', onclick: () => speakToggle('tip' + m.id, c.better) }, ico('speaker'), 'Hear it') : null));
@@ -65,13 +74,13 @@ function addTip(m) {
 function addWordCard(m, w) {
   const el = ui.els.get(m.id); if (!el) return;
   let after = el; while (after.nextElementSibling && after.nextElementSibling.matches('.tip, .newword')) after = after.nextElementSibling;
-  after.after(h('div', { class: 'newword' }, h('div', { class: 'lab' }, 'New word'),
+  after.after(h('div', { class: 'newword' }, h('div', { class: 'lab' }, ico('speaker'), 'New word'),
     h('div', { class: 'nw-w' }, h('span', { class: 'muted' }, w.pt), ' \u2192 ', h('b', null, w.w)),
     w.ex ? h('div', { class: 'why' }, w.ex) : null,
     w.note ? h('div', { class: 'why' }, w.note) : null,
     S.tts ? h('button', { class: 'spk', onclick: () => speakToggle('nw' + m.id + w.w, w.ex || w.w) }, ico('speaker'), 'Hear it') : null));
 }
-function addTyping() { const el = h('div', { class: 'msg tutor' }, h('div', { class: 'av' }, (S.settings.tutor[0] || 'S').toUpperCase()), h('div', { class: 'typing' }, h('i'), h('i'), h('i'))); ui.thread.append(el); scrollEnd(); return el; }
+function addTyping() { const el = h('div', { class: 'msg tutor' }, h('div', { class: 'av' }, (S.settings.tutor[0] || 'S').toUpperCase()), h('div', { class: 'typing', role: 'status', 'aria-label': 'Thinking' }, h('i'), h('i'), h('i'))); ui.thread.append(el); scrollEnd(); return el; }
 function addError(e) {
   const noAi = e && e.message === 'no-ai';
   const known = e && ['network', 'rate_limited', 'not_granted', 'server', 'not_configured'].includes(e.code);

@@ -10,7 +10,7 @@ function boot(canned, prof, settings = {}, facts = []) {
   return { ...t, prompts };
 }
 const say = async (t, text) => { const i = t.$('textarea'); i.value = text; i.dispatchEvent(new t.w.Event('input')); t.$('.rb.send').click(); await sleep(200); };
-const start = async t => { t.$$('.card.slot').find(x => x.textContent.includes('Check-in')).click(); await sleep(300); };
+const start = async t => { t.$$('.card.slot').find(x => /check-in/i.test(x.textContent)).click(); await sleep(300); };
 const main = t => JSON.parse(t.w.localStorage.getItem('ef:main'));
 
 (async () => {

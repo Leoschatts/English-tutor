@@ -13,7 +13,7 @@ const main = t => JSON.parse(t.w.localStorage.getItem('ef:main'));
 (async () => {
   let t = boot([E({ reply: 'Hi.' }), E({ reply: 'Happy Christmas Eve! Sicilian wine, bold.', correction: { said: 'by ourself', better: 'by ourselves', why: 'plural', pattern: 'pronoun' },
     pt_words: [{ pt: 'véspera', en: 'Christmas Eve', ex: 'We had dinner on Christmas Eve.', note: '"Eve" é a noite antes.' }, { pt: 'saudade', en: 'longing', ex: 'x' }] })], PROF());
-  await sleep(300); t.$$('.card.slot').find(x => x.textContent.includes('Check-in')).click(); await sleep(250);
+  await sleep(300); t.$$('.card.slot').find(x => /check-in/i.test(x.textContent)).click(); await sleep(250);
   await say(t, 'Today is "vespera" of Christmas. We made dinner by ourself.');
   const cards = t.$$('.newword');
   ok('new-word card shown next to the grammar tip', cards.length === 1 && t.$$('.tip').length === 1 && cards[0].textContent.includes('Christmas Eve') && cards[0].textContent.includes('We had dinner'));
@@ -31,7 +31,7 @@ const main = t => JSON.parse(t.w.localStorage.getItem('ef:main'));
   // next session: comes first, retires when used
   const prof2 = PROF({ practice: { patterns: {}, words: [{ w: 'Christmas Eve', pt: 'véspera', ts: 1, sid: 'old', fromPt: true }, { w: 'a', pt: '', ts: 2, sid: 'old' }, { w: 'b', pt: '', ts: 3, sid: 'old' }, { w: 'c', pt: '', ts: 4, sid: 'old' }] } });
   t = boot([E({ reply: 'Hi.' }), E({ reply: 'Nice.' })], prof2);
-  await sleep(300); t.$$('.card.slot').find(x => x.textContent.includes('Check-in')).click(); await sleep(250);
+  await sleep(300); t.$$('.card.slot').find(x => /check-in/i.test(x.textContent)).click(); await sleep(250);
   ok('Portuguese-origin word is recycled first', t.prompts[0].includes('"Christmas Eve"') && !t.prompts[0].includes('- "a"'));
   await say(t, 'On Christmas Eve we cooked.');
   await sleep(600);

@@ -39,7 +39,13 @@ async function toggleMic() {
   });
 }
 function wireTts() {
-  S.tts?.onState?.(({ state }) => document.body.classList.toggle('speaking', state === 'speaking'));
+  S.tts?.onState?.(({ state }) => {
+    const on = state === 'speaking';
+    document.body.classList.toggle('speaking', on);
+    document.querySelectorAll('.spk.live').forEach(b => b.classList.remove('live'));
+    if (on && S.speakBtn && S.speakBtn.isConnected) S.speakBtn.classList.add('live'); // the button becomes a live meter
+  });
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.spk'); if (b) S.speakBtn = b; }, true);
 }
 function wireDict() {
   const d = S.dict; if (!d) return;

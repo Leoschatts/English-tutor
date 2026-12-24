@@ -81,7 +81,7 @@ const PROF = { dims: {}, threads: [], trust: 5, streak: 0, lastDay: '', minutes:
     t.w.eval('window.EF_CONFIG={API:"https://w.dev"}'); t.run('claude-shim.js'); t.run('app.js');
     return { ...t, calls };
   };
-  const start = async t => { t.$$('.card.slot').find(x => x.textContent.includes('Check-in')).click(); await sleep(500); };
+  const start = async t => { t.$$('.card.slot').find(x => /check-in/i.test(x.textContent)).click(); await sleep(500); };
 
   let t = boot({ main: { settings: { name: 'Leo', tutor: 'Sam', news: false }, prof: PROF }, facts: [{ id: 'f1', dim: 'routine', depth: 1, text: 'Drinks coffee at dawn', ts: 1, sid: 'x' }] });
   await sleep(400); await start(t);

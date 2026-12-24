@@ -21,7 +21,7 @@ const sess = t => JSON.parse(t.w.localStorage.getItem('ef:sessions'));
 (async () => {
   let t = boot(PROF());
   await sleep(300);
-  t.$$('.card.slot').find(x => x.textContent.includes('Check-in')).click(); await sleep(250);
+  t.$$('.card.slot').find(x => /check-in/i.test(x.textContent)).click(); await sleep(250);
   t.clock(60e3); await say(t, 'one two three');            // 1 min typing
   t.clock(30 * 60e3); await say(t, 'back after a long break'); // 30 min gap -> capped at 4
   t.clock(2 * 60e3); await say(t, 'third answer');           // 2 min
@@ -57,7 +57,7 @@ const sess = t => JSON.parse(t.w.localStorage.getItem('ef:sessions'));
   const old = []; for (let i = 0; i < 10; i++) old.push({ id: 'o' + i, done: true, turns: 6, words: 600, voiceTurns: 3, minutes: 7, endedAt: Date.UTC(2026, 11, 1 + i, 12), title: 'Old' });
   t = boot(PROF({ streak: 6, lastDay: '2026-12-19', bestStreak: 6 }), old);
   await sleep(300);
-  t.$$('.card.slot').find(x => x.textContent.includes('Check-in')).click(); await sleep(250);
+  t.$$('.card.slot').find(x => /check-in/i.test(x.textContent)).click(); await sleep(250);
   for (let i = 0; i < 8; i++) { t.clock(60e3); await say(t, 'answer number ' + i); }
   t.$('.finish .btn').click(); await sleep(1300);
   const ms = main(t).prof.ms;
@@ -73,7 +73,7 @@ const sess = t => JSON.parse(t.w.localStorage.getItem('ef:sessions'));
   // reduced motion: card without canvas
   t = boot(PROF());
   await sleep(300);
-  t.$$('.card.slot').find(x => x.textContent.includes('Check-in')).click(); await sleep(250);
+  t.$$('.card.slot').find(x => /check-in/i.test(x.textContent)).click(); await sleep(250);
   t.w.matchMedia = q => ({ matches: /reduce/.test(q) });
   for (let i = 0; i < 2; i++) { t.clock(60e3); await say(t, 'hi ' + i); }
   t.$('.chat-h .ib').click(); await sleep(50);
