@@ -1,16 +1,27 @@
 /* ---------- speech ---------- */
-function say(text) {
-  if (!S.tts || !text) return Promise.resolve();
+// Audio tags like [laughs] are for the voice only: never shown, never read by the device voice.
+const TAG_RE = /\s*\[(?:laughs?|laughing|chuckles?|giggles?|sighs?|laughs softly|soft laugh|smiles?)\]\s*/gi;
+const stripTags = t => String(t || '').replace(TAG_RE, ' ').replace(/\s{2,}/g, ' ').replace(/\s+([.,!?])/g, '$1').trim();
+const cloudOn = () => !!(S.tts && S.tts.cloud && S.settings.engine === 'cloud' && S.settings.cloudVoiceId);
+function sayDevice(text) {
   const o = { language: 'en', rate: S.settings.rate };
   if (S.settings.voice) o.voice = S.settings.voice;
   if (S.settings.voiceId) o.voiceId = S.settings.voiceId;
   if (S.settings.voiceStyle) o.style = S.settings.voiceStyle;
-  return S.tts.speak(String(text).slice(0, 1900), o).catch(() => {});
+  return S.tts.speak(String(stripTags(text)).slice(0, 1900), o).catch(() => {});
 }
-function speakToggle(key, text) {
+function say(text, speech) {
+  if (!S.tts || !text) return Promise.resolve();
+  if (cloudOn()) {
+    return S.tts.cloud.speak(String(speech || text).slice(0, 700), S.settings.cloudVoiceId, S.settings.rate)
+      .catch(e => { if (!S.voiceWarned) { S.voiceWarned = true; toast((e && e.message ? e.message : 'Natural voice unavailable') + '. Using the device voice.'); } return sayDevice(text); });
+  }
+  return sayDevice(text);
+}
+function speakToggle(key, text, speech) {
   if (!S.tts) return;
   if (document.body.classList.contains('speaking') && S.speakKey === key) { S.tts.stop(); return; }
-  S.speakKey = key; say(text);
+  S.speakKey = key; say(text, speech);
 }
 async function toggleMic() {
   const d = S.dict; if (!d) return;

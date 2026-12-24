@@ -55,7 +55,7 @@ ${persona(s, c)}
 
 ${TUTOR_METHOD}
 
-STYLE
+${cloudOn() && !c.care ? `VOICE\nYour reply is spoken by an expressive voice. When something is genuinely funny (their irony, a good comeback, an absurd detail), you may put ONE audio tag where the laugh naturally falls: [laughs], [chuckles] or [laughs softly]. Use it rarely (at most once every three or four replies), never on heavy or personal topics, never to fill space, and never write "haha".\n\n` : ''}STYLE
 CEFR level ${s.level}. Natural spoken English, contractions, short sentences, at most ${s.level === 'A2' || s.level === 'B1' ? 45 : 60} words. No emojis, no lists, no markdown.
 
 OUTPUT FORMAT

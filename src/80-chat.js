@@ -42,9 +42,9 @@ function updateProg() { if (ui.prog) ui.prog.style.width = Math.min(100, S.cur.t
 function addTutor(m, speak) {
   const t = h('p', { class: 't' + (S.settings.hide ? ' veil' : ''), onclick: e => e.currentTarget.classList.remove('veil') }, m.text);
   const el = h('div', { class: 'msg tutor' }, h('div', { class: 'av' }, (S.settings.tutor[0] || 'S').toUpperCase()),
-    h('div', { class: 'body' }, t, S.tts ? h('button', { class: 'spk', onclick: () => speakToggle(m.id, m.text) }, ico('speaker'), 'Listen') : null));
+    h('div', { class: 'body' }, t, S.tts ? h('button', { class: 'spk', onclick: () => speakToggle(m.id, m.text, m.speech) }, ico('speaker'), 'Listen') : null));
   ui.thread.append(el); scrollEnd();
-  if (speak && S.settings.auto) say(m.text);
+  if (speak && S.settings.auto) say(m.text, m.speech);
 }
 function addUser(m) {
   const el = h('div', { class: 'msg user' }, h('div', { class: 'bub' }, m.text, m.voice ? ico('mic') : null));
@@ -248,7 +248,11 @@ function applyResult(res, target) {
       c.vocab.push({ w: String(v.w).slice(0, 60), pt: String(v.pt || '').slice(0, 80), ex: String(v.ex || '').slice(0, 160) });
   }
   if (learn) noteWords(c.vocab, c.id);
-  const tm = { id: uid(), role: 'tutor', text: reply.slice(0, 600), ts: now };
+  const recentTagged = c.messages.filter(m => m.role === 'tutor').slice(-3).some(m => m.speech);
+  const clean = stripTags(reply).slice(0, 600);
+  const tm = { id: uid(), role: 'tutor', text: clean, ts: now };
+  // a laugh only when the natural voice is on, not after a heavy moment, at most once every few replies
+  if (cloudOn() && !c.care && !recentTagged && clean !== reply.trim()) tm.speech = reply.slice(0, 700);
   c.messages.push(tm); addTutor(tm, true);
   if (safety === 'crisis' && !careBefore) addCare();
   saveMain();

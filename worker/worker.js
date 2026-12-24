@@ -98,6 +98,49 @@ async function sample(req, env, h) {
   return json(out ? { json: out, text: '', truncated, sources } : { text, truncated, sources }, 200, h);
 }
 
+// ---- voice (ElevenLabs) ----
+// Secret ELEVENLABS_API_KEY. Optional vars: ELEVEN_MODEL (default eleven_v3), TTS_DAILY_CHARS (default 25000).
+const MAX_TTS = 700;
+async function ttsOver(env, n) {
+  if (!env.EF_KV) return false;
+  const lim = +(env.TTS_DAILY_CHARS || 25000), key = `count:ttschars:${dayKey()}`;
+  const used = +(await env.EF_KV.get(key)) || 0;
+  if (used + n > lim) return true;
+  await env.EF_KV.put(key, String(used + n), { expirationTtl: 172800 });
+  return false;
+}
+async function tts(req, env, h) {
+  if (!env.ELEVENLABS_API_KEY) return json({ error: 'voice_off' }, 501, h);
+  let b; try { b = await req.json(); } catch { return json({ error: 'bad_request' }, 400, h); }
+  const text = typeof b.text === 'string' ? b.text.trim().slice(0, MAX_TTS) : '';
+  const voice = typeof b.voiceId === 'string' && /^[A-Za-z0-9]{8,40}$/.test(b.voiceId) ? b.voiceId : '';
+  if (!text || !voice) return json({ error: 'bad_input' }, 400, h);
+  if (await ttsOver(env, text.length)) return json({ error: 'daily_limit' }, 429, h);
+  const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=mp3_44100_64`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'xi-api-key': env.ELEVENLABS_API_KEY, accept: 'audio/mpeg' },
+    body: JSON.stringify({ text, model_id: env.ELEVEN_MODEL || 'eleven_v3' })
+  });
+  if (!r.ok) {
+    let detail = ''; try { const e = await r.json(); detail = JSON.stringify(e.detail || e).slice(0, 300); } catch { /* ignore */ }
+    console.log('tts error', r.status, detail);
+    return json({ error: 'voice_upstream', status: r.status, detail }, 502, h);
+  }
+  return new Response(r.body, { status: 200, headers: { 'content-type': 'audio/mpeg', 'cache-control': 'no-store', ...h } });
+}
+async function voices(env, h) {
+  if (!env.ELEVENLABS_API_KEY) return json({ error: 'voice_off' }, 501, h);
+  const r = await fetch('https://api.elevenlabs.io/v1/voices', { headers: { 'xi-api-key': env.ELEVENLABS_API_KEY } });
+  if (!r.ok) return json({ error: 'voice_upstream', status: r.status }, 502, h);
+  const j = await r.json();
+  const list = (Array.isArray(j.voices) ? j.voices : []).map(v => ({
+    id: v.voice_id, name: String(v.name || '').slice(0, 60), gender: (v.labels && v.labels.gender) || '',
+    accent: (v.labels && v.labels.accent) || '', desc: String((v.labels && (v.labels.description || v.labels.descriptive)) || v.description || '').slice(0, 80),
+    preview: /^https:\/\//.test(v.preview_url || '') ? v.preview_url : ''
+  })).filter(v => v.id);
+  return json({ voices: list }, 200, h);
+}
+
 async function backup(req, env, h) {
   if (!env.EF_KV) return json({ error: 'backup_off' }, 501, h);
   if (req.method === 'GET') {
@@ -125,6 +168,8 @@ export default {
     const path = new URL(req.url).pathname;
     if (path === '/v1/sample' && req.method === 'POST') return sample(req, env, c.headers);
     if (path === '/v1/backup' && (req.method === 'GET' || req.method === 'PUT')) return backup(req, env, c.headers);
+    if (path === '/v1/tts' && req.method === 'POST') return tts(req, env, c.headers);
+    if (path === '/v1/voices' && req.method === 'GET') return voices(env, c.headers);
     return json({ error: 'not_found' }, 404, c.headers);
   }
 };

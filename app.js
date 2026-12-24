@@ -129,7 +129,7 @@ const TYPE_DESC = {
   evening: 'Evening wind-down: ask about their day, what went well, what was hard, and let them tell small stories.',
   free: 'Open conversation about anything they feel like talking about.'
 };
-const DEF_SETTINGS = { name: '', tutor: 'Sam', tone: 'sharp', news: true, topics: [], custom: [], level: 'B1', pt: true, auto: true, rate: 1, voice: '', voiceId: '', voiceStyle: 'warm', hide: false, autosend: false };
+const DEF_SETTINGS = { name: '', tutor: 'Sam', tone: 'sharp', news: true, topics: [], custom: [], level: 'B1', pt: true, auto: true, rate: 1, voice: '', voiceId: '', voiceStyle: 'warm', engine: 'device', cloudVoiceId: '', hide: false, autosend: false };
 const newProf = () => ({ dims: {}, threads: [], trust: 0, streak: 0, lastDay: '', minutes: 0, sessions: 0, done: {}, onboarded: false, hyp: null, pauseUntil: 0, practice: { patterns: {}, words: [] } });
 
 /* ---------- storage ---------- */
@@ -511,7 +511,7 @@ ${persona(s, c)}
 
 ${TUTOR_METHOD}
 
-STYLE
+${cloudOn() && !c.care ? `VOICE\nYour reply is spoken by an expressive voice. When something is genuinely funny (their irony, a good comeback, an absurd detail), you may put ONE audio tag where the laugh naturally falls: [laughs], [chuckles] or [laughs softly]. Use it rarely (at most once every three or four replies), never on heavy or personal topics, never to fill space, and never write "haha".\n\n` : ''}STYLE
 CEFR level ${s.level}. Natural spoken English, contractions, short sentences, at most ${s.level === 'A2' || s.level === 'B1' ? 45 : 60} words. No emojis, no lists, no markdown.
 
 OUTPUT FORMAT
@@ -592,18 +592,29 @@ async function askOnce(prompt) {
 }
 
 /* ---------- speech ---------- */
-function say(text) {
-  if (!S.tts || !text) return Promise.resolve();
+// Audio tags like [laughs] are for the voice only: never shown, never read by the device voice.
+const TAG_RE = /\s*\[(?:laughs?|laughing|chuckles?|giggles?|sighs?|laughs softly|soft laugh|smiles?)\]\s*/gi;
+const stripTags = t => String(t || '').replace(TAG_RE, ' ').replace(/\s{2,}/g, ' ').replace(/\s+([.,!?])/g, '$1').trim();
+const cloudOn = () => !!(S.tts && S.tts.cloud && S.settings.engine === 'cloud' && S.settings.cloudVoiceId);
+function sayDevice(text) {
   const o = { language: 'en', rate: S.settings.rate };
   if (S.settings.voice) o.voice = S.settings.voice;
   if (S.settings.voiceId) o.voiceId = S.settings.voiceId;
   if (S.settings.voiceStyle) o.style = S.settings.voiceStyle;
-  return S.tts.speak(String(text).slice(0, 1900), o).catch(() => {});
+  return S.tts.speak(String(stripTags(text)).slice(0, 1900), o).catch(() => {});
 }
-function speakToggle(key, text) {
+function say(text, speech) {
+  if (!S.tts || !text) return Promise.resolve();
+  if (cloudOn()) {
+    return S.tts.cloud.speak(String(speech || text).slice(0, 700), S.settings.cloudVoiceId, S.settings.rate)
+      .catch(e => { if (!S.voiceWarned) { S.voiceWarned = true; toast((e && e.message ? e.message : 'Natural voice unavailable') + '. Using the device voice.'); } return sayDevice(text); });
+  }
+  return sayDevice(text);
+}
+function speakToggle(key, text, speech) {
   if (!S.tts) return;
   if (document.body.classList.contains('speaking') && S.speakKey === key) { S.tts.stop(); return; }
-  S.speakKey = key; say(text);
+  S.speakKey = key; say(text, speech);
 }
 async function toggleMic() {
   const d = S.dict; if (!d) return;
@@ -843,19 +854,52 @@ function newsSection(set) {
       : h('div', { style: 'margin-top:10px' }, newsCard(pv), h('div', { class: 'small muted', style: 'margin-top:6px' }, pv.summary))) : null);
 }
 
-// Device voices (PWA): female voices first, Premium/Enhanced marked; preview with one tap.
+// Voice picker. Natural voices (ElevenLabs, through the proxy) when available; device voices otherwise.
+function loadCloudVoices() {
+  if (S.cloudVoices !== undefined || !S.tts || !S.tts.cloud || S.cloudLoading) return;
+  S.cloudLoading = true;
+  S.tts.cloud.voices().then(v => { S.cloudVoices = v; }, () => { S.cloudVoices = null; })
+    .finally(() => { S.cloudLoading = false; if (S.screen === 'tabs' && S.tab === 'you') { const y = $('#view').scrollTop; render(); $('#view').scrollTop = y; } });
+}
+const femaleFirst = list => [...list].sort((a, b) => ((b.gender === 'female') - (a.gender === 'female')) || a.name.localeCompare(b.name));
 function voicePicker(set) {
-  const s = S.settings, list = S.tts.voices();
-  const sample = () => say(`Hi ${s.name || 'there'}. I'm ${s.tutor}. Tell me something about your day, I'm curious.`);
-  const sel = h('select', { class: 'in', 'aria-label': 'Tutor voice', onchange: e => { S.settings.voiceId = e.target.value; saveMain(); sample(); } },
-    h('option', { value: '' }, 'Automatic (best female voice)'),
-    list.map(v => h('option', { value: v.id, selected: v.id === s.voiceId }, `${v.name}${v.quality === 2 ? ' (Premium)' : v.quality === 1 ? ' (Enhanced)' : ''} · ${v.lang}${v.female ? '' : ' · other'}`)));
-  const hasGood = list.some(v => v.female && v.quality > 0);
-  return [h('label', { class: 'f' }, 'Tutor voice'), sel,
-    h('label', { class: 'f' }, 'Voice style'),
-    seg([['natural', 'Natural'], ['warm', 'Warm']], s.voiceStyle || 'warm', v => { set('voiceStyle', v); setTimeout(sample, 50); }),
-    h('button', { class: 'btn', style: 'margin-top:10px', onclick: sample }, ico('speaker'), ' Preview'),
-    hasGood ? null : h('div', { class: 'small muted', style: 'margin-top:8px' }, 'For a much more natural voice, download one on your iPad or iPhone: Settings > Accessibility > Spoken Content > Voices > English, then pick Ava, Zoe or Samantha with "Premium" or "Enhanced". Reopen the app afterwards.')];
+  const s = S.settings;
+  loadCloudVoices();
+  const cloud = Array.isArray(S.cloudVoices) && S.cloudVoices.length ? femaleFirst(S.cloudVoices) : null;
+  const sample = () => say(`Hi ${s.name || 'there'}. I'm ${s.tutor}. Tell me something about your day, I'm curious.`,
+    `Hi ${s.name || 'there'}. I'm ${s.tutor}. [laughs softly] Tell me something about your day, I'm curious.`);
+  const out = [];
+  if (cloud) {
+    out.push(h('label', { class: 'f' }, 'Voice engine'),
+      seg([['device', 'Device'], ['cloud', 'Natural (ElevenLabs)']], s.engine || 'device', v => {
+        if (v === 'cloud' && !S.settings.cloudVoiceId) S.settings.cloudVoiceId = (cloud.find(x => x.gender === 'female') || cloud[0]).id;
+        set('engine', v);
+      }));
+  }
+  if (cloud && s.engine === 'cloud') {
+    const cur = cloud.find(v => v.id === s.cloudVoiceId);
+    out.push(h('label', { class: 'f' }, 'Natural voice'),
+      h('select', { class: 'in', 'aria-label': 'Natural voice', onchange: e => { S.settings.cloudVoiceId = e.target.value; saveMain(); const v = cloud.find(x => x.id === e.target.value); if (v && v.preview) S.tts.cloud.preview(v.preview).catch(() => {}); } },
+        cloud.map(v => h('option', { value: v.id, selected: v.id === s.cloudVoiceId }, `${v.name}${v.gender ? ' · ' + v.gender : ''}${v.accent ? ' · ' + v.accent : ''}${v.desc ? ' · ' + v.desc : ''}`))),
+      h('div', { style: 'display:flex;gap:8px;margin-top:10px' },
+        cur && cur.preview ? h('button', { class: 'btn', onclick: () => S.tts.cloud.preview(cur.preview).catch(() => toast('Could not play the sample.')) }, ico('speaker'), ' Sample (free)') : null,
+        h('button', { class: 'btn', onclick: sample }, ico('speaker'), ' Hear it as your tutor')),
+      h('div', { class: 'small muted', style: 'margin-top:8px' }, 'Natural voice uses your ElevenLabs credits (about 2,000 characters per session). The sample is free. If it fails, the device voice takes over.'));
+    return out;
+  }
+  if (S.tts.voices) {
+    const list = S.tts.voices();
+    const hasGood = list.some(v => v.female && v.quality > 0);
+    out.push(h('label', { class: 'f' }, 'Tutor voice'),
+      h('select', { class: 'in', 'aria-label': 'Tutor voice', onchange: e => { S.settings.voiceId = e.target.value; saveMain(); sample(); } },
+        h('option', { value: '' }, 'Automatic (best female voice)'),
+        list.map(v => h('option', { value: v.id, selected: v.id === s.voiceId }, `${v.name}${v.quality === 2 ? ' (Premium)' : v.quality === 1 ? ' (Enhanced)' : ''} · ${v.lang}${v.female ? '' : ' · other'}`))),
+      h('label', { class: 'f' }, 'Voice style'),
+      seg([['natural', 'Natural'], ['warm', 'Warm']], s.voiceStyle || 'warm', v => { set('voiceStyle', v); setTimeout(sample, 50); }),
+      h('button', { class: 'btn', style: 'margin-top:10px', onclick: sample }, ico('speaker'), ' Preview'),
+      hasGood ? null : h('div', { class: 'small muted', style: 'margin-top:8px' }, 'Web apps on iPad and iPhone only get the built-in voices; downloaded Premium voices do not reach them. For a natural voice, set up ElevenLabs on your proxy.'));
+  }
+  return out;
 }
 function viewYou() {
   const s = S.settings, allowed = trustLevel();
@@ -1005,9 +1049,9 @@ function updateProg() { if (ui.prog) ui.prog.style.width = Math.min(100, S.cur.t
 function addTutor(m, speak) {
   const t = h('p', { class: 't' + (S.settings.hide ? ' veil' : ''), onclick: e => e.currentTarget.classList.remove('veil') }, m.text);
   const el = h('div', { class: 'msg tutor' }, h('div', { class: 'av' }, (S.settings.tutor[0] || 'S').toUpperCase()),
-    h('div', { class: 'body' }, t, S.tts ? h('button', { class: 'spk', onclick: () => speakToggle(m.id, m.text) }, ico('speaker'), 'Listen') : null));
+    h('div', { class: 'body' }, t, S.tts ? h('button', { class: 'spk', onclick: () => speakToggle(m.id, m.text, m.speech) }, ico('speaker'), 'Listen') : null));
   ui.thread.append(el); scrollEnd();
-  if (speak && S.settings.auto) say(m.text);
+  if (speak && S.settings.auto) say(m.text, m.speech);
 }
 function addUser(m) {
   const el = h('div', { class: 'msg user' }, h('div', { class: 'bub' }, m.text, m.voice ? ico('mic') : null));
@@ -1211,7 +1255,11 @@ function applyResult(res, target) {
       c.vocab.push({ w: String(v.w).slice(0, 60), pt: String(v.pt || '').slice(0, 80), ex: String(v.ex || '').slice(0, 160) });
   }
   if (learn) noteWords(c.vocab, c.id);
-  const tm = { id: uid(), role: 'tutor', text: reply.slice(0, 600), ts: now };
+  const recentTagged = c.messages.filter(m => m.role === 'tutor').slice(-3).some(m => m.speech);
+  const clean = stripTags(reply).slice(0, 600);
+  const tm = { id: uid(), role: 'tutor', text: clean, ts: now };
+  // a laugh only when the natural voice is on, not after a heavy moment, at most once every few replies
+  if (cloudOn() && !c.care && !recentTagged && clean !== reply.trim()) tm.speech = reply.slice(0, 700);
   c.messages.push(tm); addTutor(tm, true);
   if (safety === 'crisis' && !careBefore) addCare();
   saveMain();

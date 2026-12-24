@@ -33,19 +33,52 @@ function newsSection(set) {
       : h('div', { style: 'margin-top:10px' }, newsCard(pv), h('div', { class: 'small muted', style: 'margin-top:6px' }, pv.summary))) : null);
 }
 
-// Device voices (PWA): female voices first, Premium/Enhanced marked; preview with one tap.
+// Voice picker. Natural voices (ElevenLabs, through the proxy) when available; device voices otherwise.
+function loadCloudVoices() {
+  if (S.cloudVoices !== undefined || !S.tts || !S.tts.cloud || S.cloudLoading) return;
+  S.cloudLoading = true;
+  S.tts.cloud.voices().then(v => { S.cloudVoices = v; }, () => { S.cloudVoices = null; })
+    .finally(() => { S.cloudLoading = false; if (S.screen === 'tabs' && S.tab === 'you') { const y = $('#view').scrollTop; render(); $('#view').scrollTop = y; } });
+}
+const femaleFirst = list => [...list].sort((a, b) => ((b.gender === 'female') - (a.gender === 'female')) || a.name.localeCompare(b.name));
 function voicePicker(set) {
-  const s = S.settings, list = S.tts.voices();
-  const sample = () => say(`Hi ${s.name || 'there'}. I'm ${s.tutor}. Tell me something about your day, I'm curious.`);
-  const sel = h('select', { class: 'in', 'aria-label': 'Tutor voice', onchange: e => { S.settings.voiceId = e.target.value; saveMain(); sample(); } },
-    h('option', { value: '' }, 'Automatic (best female voice)'),
-    list.map(v => h('option', { value: v.id, selected: v.id === s.voiceId }, `${v.name}${v.quality === 2 ? ' (Premium)' : v.quality === 1 ? ' (Enhanced)' : ''} · ${v.lang}${v.female ? '' : ' · other'}`)));
-  const hasGood = list.some(v => v.female && v.quality > 0);
-  return [h('label', { class: 'f' }, 'Tutor voice'), sel,
-    h('label', { class: 'f' }, 'Voice style'),
-    seg([['natural', 'Natural'], ['warm', 'Warm']], s.voiceStyle || 'warm', v => { set('voiceStyle', v); setTimeout(sample, 50); }),
-    h('button', { class: 'btn', style: 'margin-top:10px', onclick: sample }, ico('speaker'), ' Preview'),
-    hasGood ? null : h('div', { class: 'small muted', style: 'margin-top:8px' }, 'For a much more natural voice, download one on your iPad or iPhone: Settings > Accessibility > Spoken Content > Voices > English, then pick Ava, Zoe or Samantha with "Premium" or "Enhanced". Reopen the app afterwards.')];
+  const s = S.settings;
+  loadCloudVoices();
+  const cloud = Array.isArray(S.cloudVoices) && S.cloudVoices.length ? femaleFirst(S.cloudVoices) : null;
+  const sample = () => say(`Hi ${s.name || 'there'}. I'm ${s.tutor}. Tell me something about your day, I'm curious.`,
+    `Hi ${s.name || 'there'}. I'm ${s.tutor}. [laughs softly] Tell me something about your day, I'm curious.`);
+  const out = [];
+  if (cloud) {
+    out.push(h('label', { class: 'f' }, 'Voice engine'),
+      seg([['device', 'Device'], ['cloud', 'Natural (ElevenLabs)']], s.engine || 'device', v => {
+        if (v === 'cloud' && !S.settings.cloudVoiceId) S.settings.cloudVoiceId = (cloud.find(x => x.gender === 'female') || cloud[0]).id;
+        set('engine', v);
+      }));
+  }
+  if (cloud && s.engine === 'cloud') {
+    const cur = cloud.find(v => v.id === s.cloudVoiceId);
+    out.push(h('label', { class: 'f' }, 'Natural voice'),
+      h('select', { class: 'in', 'aria-label': 'Natural voice', onchange: e => { S.settings.cloudVoiceId = e.target.value; saveMain(); const v = cloud.find(x => x.id === e.target.value); if (v && v.preview) S.tts.cloud.preview(v.preview).catch(() => {}); } },
+        cloud.map(v => h('option', { value: v.id, selected: v.id === s.cloudVoiceId }, `${v.name}${v.gender ? ' · ' + v.gender : ''}${v.accent ? ' · ' + v.accent : ''}${v.desc ? ' · ' + v.desc : ''}`))),
+      h('div', { style: 'display:flex;gap:8px;margin-top:10px' },
+        cur && cur.preview ? h('button', { class: 'btn', onclick: () => S.tts.cloud.preview(cur.preview).catch(() => toast('Could not play the sample.')) }, ico('speaker'), ' Sample (free)') : null,
+        h('button', { class: 'btn', onclick: sample }, ico('speaker'), ' Hear it as your tutor')),
+      h('div', { class: 'small muted', style: 'margin-top:8px' }, 'Natural voice uses your ElevenLabs credits (about 2,000 characters per session). The sample is free. If it fails, the device voice takes over.'));
+    return out;
+  }
+  if (S.tts.voices) {
+    const list = S.tts.voices();
+    const hasGood = list.some(v => v.female && v.quality > 0);
+    out.push(h('label', { class: 'f' }, 'Tutor voice'),
+      h('select', { class: 'in', 'aria-label': 'Tutor voice', onchange: e => { S.settings.voiceId = e.target.value; saveMain(); sample(); } },
+        h('option', { value: '' }, 'Automatic (best female voice)'),
+        list.map(v => h('option', { value: v.id, selected: v.id === s.voiceId }, `${v.name}${v.quality === 2 ? ' (Premium)' : v.quality === 1 ? ' (Enhanced)' : ''} · ${v.lang}${v.female ? '' : ' · other'}`))),
+      h('label', { class: 'f' }, 'Voice style'),
+      seg([['natural', 'Natural'], ['warm', 'Warm']], s.voiceStyle || 'warm', v => { set('voiceStyle', v); setTimeout(sample, 50); }),
+      h('button', { class: 'btn', style: 'margin-top:10px', onclick: sample }, ico('speaker'), ' Preview'),
+      hasGood ? null : h('div', { class: 'small muted', style: 'margin-top:8px' }, 'Web apps on iPad and iPhone only get the built-in voices; downloaded Premium voices do not reach them. For a natural voice, set up ElevenLabs on your proxy.'));
+  }
+  return out;
 }
 function viewYou() {
   const s = S.settings, allowed = trustLevel();

@@ -99,10 +99,41 @@
           synth.speak(u);
         });
       },
-      stop() { try { synth.cancel(); } catch { /* ignore */ } emit('idle'); },
-      onState(f) { cbs.push(f); }
+      stop() { try { synth.cancel(); } catch { /* ignore */ } try { audio.pause(); } catch { /* ignore */ } emit('idle'); },
+      onState(f) { cbs.push(f); },
+      // ---- cloud voice through the proxy (ElevenLabs). Falls back to the device voice on any problem.
+      cloud: {
+        async voices() {
+          const r = await req('/v1/voices', { method: 'GET' }, false);
+          if (r.status === 501) return null; // not set up on the proxy
+          if (!r.ok) throw err('server', 'Could not load voices (' + r.status + ')');
+          return (await r.json()).voices || [];
+        },
+        preview(url) { return playUrl(url); },
+        async speak(text, voiceId, rate) {
+          const r = await req('/v1/tts', { method: 'POST', body: JSON.stringify({ text, voiceId }) }, false);
+          if (!r.ok) { let e = {}; try { e = await r.json(); } catch { /* ignore */ } throw err(r.status === 429 ? 'rate_limited' : 'server', 'Voice unavailable (' + r.status + (e.detail ? ': ' + e.detail : '') + ')'); }
+          const blob = await r.blob();
+          return playUrl(URL.createObjectURL(blob), true, rate);
+        }
+      }
     };
+    // One audio element, unlocked on the first tap, so later replies can play on iOS.
+    function playUrl(url, revoke, rate) {
+      return new Promise((resolve, reject) => {
+        try { synth.cancel(); } catch { /* ignore */ }
+        audio.onended = () => { emit('idle'); if (revoke) URL.revokeObjectURL(url); resolve(); };
+        audio.onerror = () => { emit('idle'); reject(err('server', 'Audio failed')); };
+        audio.src = url; try { audio.playbackRate = Math.min(1.3, Math.max(0.7, +rate || 1)); } catch { /* ignore */ }
+        audio.play().then(() => emit('speaking'), e => { emit('idle'); reject(err('blocked', String(e && e.name))); });
+      });
+    }
   }
+  const audio = typeof Audio !== 'undefined' ? new Audio() : { play: () => Promise.reject(new Error('no audio')), pause() {} };
+  window.addEventListener('pointerdown', () => {
+    if (audio.dataset && audio.dataset.unlocked) return;
+    try { audio.src = 'data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//NwwAAAAAAAAAAAAEluZm8AAAAPAAAABgAAAykAWlpaWlpaWlpaWlpaWlpaWnt7e3t7e3t7e3t7e3t7e3t7nJycnJycnJycnJycnJycnL29vb29vb29vb29vb29vb293t7e3t7e3t7e3t7e3t7e3t7/////////////////////AAAAAExhdmM2MC4zMQAAAAAAAAAAAAAAACQCowAAAAAAAAMpso+sIAAAAAAAAAAAAAAAAAD/80DEAAAAA0gAAAAATEFNRTMuMTAwVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsRbAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NAxKQAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80LEowAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU='; audio.play().then(() => { audio.pause(); }, () => {}); if (audio.dataset) audio.dataset.unlocked = '1'; } catch { /* ignore */ }
+  }, { passive: true });
 
   /* ---------- dictation ---------- */
   function makeDictation() {
