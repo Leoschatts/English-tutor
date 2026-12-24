@@ -473,7 +473,10 @@ function buildPrompt(directive, move) {
   const lastMsg = c.messages[c.messages.length - 1];
   const lastUser = lastMsg && lastMsg.role === 'user' ? lastMsg : null;
   const history = lastUser ? c.messages.slice(0, -1) : c.messages;
-  const conv = history.slice(-12).map(m => `${m.role === 'user' ? 'USER' : 'TUTOR'}: ${m.text}`).join('\n') || '(none yet)';
+  const recent = history.slice(-12);
+  // A user message followed by another user message means the tutor's reply was lost (an error).
+  const conv = recent.map((m, i) => `${m.role === 'user' ? 'USER' : 'TUTOR'}: ${m.text}` +
+    (m.role === 'user' && (recent[i + 1] ? recent[i + 1].role === 'user' : !!lastUser) ? '\n(Your reply to this message was lost because of a technical error. You never answered it: do not claim you did; respond to it now together with the latest message.)' : '')).join('\n') || '(none yet)';
   const isOpen = c.messages.length === 0;
   const last = c.turns >= c.target;
   const scene = `Role-play scenario: ${c.scenario}. You play the other person in the scene. Stay in character, keep it realistic, keep the scene moving.`;
