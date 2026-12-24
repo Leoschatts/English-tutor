@@ -36,6 +36,10 @@ const PROF = { dims: {}, threads: [], trust: 5, streak: 0, lastDay: '', minutes:
   up = [{ status: 404, body: { error: { type: 'not_found_error', message: 'model: x' } } }];
   r = await W.fetch(rq('/v1/sample', 'POST', { input: 'x' }), base); j = await r.json();
   ok('worker: reports upstream status and reason', r.status === 502 && j.status === 404 && j.detail.includes('not_found_error'));
+  hdrs = []; sent = [];
+  up = [{ status: 200, body: { stop_reason: 'max_tokens', content: [{ type: 'tool_use', name: 'respond', input: {} }] } }, { status: 200, body: { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'respond', input: { reply: 'Full answer', safety: 'none' } }] } }];
+  r = await W.fetch(rq('/v1/sample', 'POST', { input: 'x', schema: { type: 'object' } }), base); j = await r.json();
+  ok('worker: a cut-off reply is retried with more room', r.status === 200 && j.json && j.json.reply === 'Full answer' && sent[1].max_tokens === 5000);
   global.fetch = prevFetch;
 
   const kv = fakeKV(), env = { ...base, EF_KV: kv, DAILY_LIMIT: '3', WEB_DAILY_LIMIT: '1' };
@@ -113,6 +117,15 @@ const PROF = { dims: {}, threads: [], trust: 5, streak: 0, lastDay: '', minutes:
   for (let i = 0; i < 8; i++) { const inp = t.$('textarea'); if (!inp) break; inp.value = 'x ' + i; inp.dispatchEvent(new t.w.Event('input')); t.$('.rb.send').click(); await sleep(120); }
   t.$('.finish .btn').click(); await sleep(1400); t.$$('#tabs button')[2].click(); await sleep(80);
   ok('backup off: section falls back to manual', !t.$$('.card').some(c => c.textContent.includes('Cloud backup is on')) && t.$$('button').some(b => b.textContent === 'Export backup'));
+  // empty reply: retried once automatically
+  { let n = 0; t = boot({ main: { settings: { name: 'Leo', tutor: 'Sam', news: false }, prof: PROF } }); 
+    t.w.fetch = async (u, o) => { if (u.endsWith('/v1/backup')) return { status: 404, ok: false, json: async () => null }; n++; return { status: 200, ok: true, json: async () => ({ json: n === 1 ? {} : { reply: 'Second try worked', safety: 'none' }, text: '' }) }; };
+    await sleep(400); await start(t);
+    ok('empty reply is retried once and then works', n === 2 && t.$('.msg.tutor') && t.$('.msg.tutor').textContent.includes('Second try')); }
+  { t = boot({ main: { settings: { name: 'Leo', tutor: 'Sam', news: false }, prof: PROF } });
+    t.w.fetch = async (u) => u.endsWith('/v1/backup') ? { status: 404, ok: false, json: async () => null } : { status: 200, ok: true, json: async () => ({ json: {}, text: '' }) };
+    await sleep(400); await start(t);
+    ok('persistent empty reply shows its reason', t.$('.err') && t.$('.err').textContent.includes('(empty)')); }
   // daily limit message
   t = boot({ main: { settings: { name: 'Leo', tutor: 'Sam', news: false }, prof: PROF }, status: 429, errBody: { error: 'daily_limit' } }); await sleep(400); await start(t);
   ok('daily limit shown plainly', t.$('.err') && t.$('.err').textContent.includes('Daily limit reached'));

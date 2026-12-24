@@ -100,10 +100,10 @@ function tutorSchema() {
   return { type: 'object', required: ['reply', 'safety'], properties: {
     reply: str('What you say to the user'),
     correction: nullable({ type: 'object', required: ['said', 'better', 'why'], properties: { said: str(), better: str(), why: str(), pattern: { type: 'string', enum: Object.keys(PATTERNS) } } }),
-    facts: { type: 'array', items: { type: 'object', required: ['dim', 'text'], properties: { dim: { type: 'string', enum: FACT_DIMS() }, depth: { type: 'integer', minimum: 1, maximum: 3 }, text: str(), thread: nullable(str()) } } },
-    people: { type: 'array', items: { type: 'object', required: ['name', 'text'], properties: { name: str(), relation: str(), dim: { type: 'string', enum: PEOPLE_DIMS }, kind: { type: 'string', enum: KINDS }, text: str() } } },
-    stories: { type: 'array', items: { type: 'object', required: ['kind', 'title', 'summary'], properties: { kind: { type: 'string', enum: STORY_KINDS }, title: str(), summary: str(), people: { type: 'array', items: str() } } } },
-    values: { type: 'array', items: { type: 'object', required: ['domain', 'kind', 'text'], properties: { domain: { type: 'string', enum: Object.keys(ACT) }, kind: { type: 'string', enum: ['value', 'goal', 'obstacle'] }, text: str() } } },
+    facts: { type: 'array', maxItems: 4, items: { type: 'object', required: ['dim', 'text'], properties: { dim: { type: 'string', enum: FACT_DIMS() }, depth: { type: 'integer', minimum: 1, maximum: 3 }, text: str(), thread: nullable(str()) } } },
+    people: { type: 'array', maxItems: 3, items: { type: 'object', required: ['name', 'text'], properties: { name: str(), relation: str(), dim: { type: 'string', enum: PEOPLE_DIMS }, kind: { type: 'string', enum: KINDS }, text: str() } } },
+    stories: { type: 'array', maxItems: 1, items: { type: 'object', required: ['kind', 'title', 'summary'], properties: { kind: { type: 'string', enum: STORY_KINDS }, title: str(), summary: str(), people: { type: 'array', items: str() } } } },
+    values: { type: 'array', maxItems: 2, items: { type: 'object', required: ['domain', 'kind', 'text'], properties: { domain: { type: 'string', enum: Object.keys(ACT) }, kind: { type: 'string', enum: ['value', 'goal', 'obstacle'] }, text: str() } } },
     reflection: nullable({ type: 'object', required: ['claim'], properties: { claim: str(), dim: str() } }),
     confirm: nullable({ type: 'string', enum: ['yes', 'no', 'unclear'] }),
     declined: { type: 'boolean' },
@@ -112,7 +112,12 @@ function tutorSchema() {
     vocab: { type: 'array', maxItems: 2, items: { type: 'object', required: ['w'], properties: { w: str(), pt: str(), ex: str() } } }
   } };
 }
+// One automatic retry for a reply that came back empty or unreadable (usually a cut-off answer).
 async function ask(prompt) {
+  try { return await askOnce(prompt); }
+  catch (e) { if (e && (e.code === 'empty' || e.code === 'bad_json')) return askOnce(prompt); throw e; }
+}
+async function askOnce(prompt) {
   if (!S.ai) throw new Error('no-ai');
   let r;
   if (S.ai.split) { // own API proxy: fixed part as a cached system prompt, reply shape enforced
@@ -120,6 +125,7 @@ async function ask(prompt) {
     r = i > 0 ? await S.ai.json(prompt.slice(i + 2), { cache: false, system: prompt.slice(0, i), schema: tutorSchema() })
       : await S.ai.json(prompt, { cache: false });
   } else r = await S.ai.json(prompt, { cache: false });
+  if (!r || typeof r !== 'object' || !String(r.reply || '').trim()) throw Object.assign(new Error('The reply came back empty or cut off'), { code: 'empty' });
   if (!r || typeof r !== 'object') throw new Error('bad-json');
   return r;
 }

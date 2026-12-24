@@ -64,7 +64,7 @@ function addTyping() { const el = h('div', { class: 'msg tutor' }, h('div', { cl
 function addError(e) {
   const noAi = e && e.message === 'no-ai';
   const known = e && ['network', 'rate_limited', 'not_granted', 'server', 'not_configured'].includes(e.code);
-  const el = h('div', { class: 'err' }, noAi ? 'The AI is not available in this view.' : known ? e.message + ' Your message is safe.' : 'Something went wrong while thinking. Your message is safe.',
+  const el = h('div', { class: 'err' }, noAi ? 'The AI is not available in this view.' : known ? e.message + ' Your message is safe.' : `Something went wrong while thinking${e && (e.code || e.message) ? ' (' + String(e.code || e.message).slice(0, 80) + ')' : ''}. Your message is safe.`,
     noAi ? null : h('div', null, h('button', { class: 'btn', onclick: () => { el.remove(); respond(); } }, 'Try again')));
   ui.thread.append(el); scrollEnd();
 }
@@ -176,7 +176,7 @@ function addCare() {
 
 function applyResult(res, target) {
   const c = S.cur, now = Date.now();
-  const reply = String(res.reply || '').trim(); if (!reply) throw new Error('empty');
+  const reply = String(res.reply || '').trim(); if (!reply) throw Object.assign(new Error('The reply came back empty'), { code: 'empty' });
   const safety = res.safety === 'crisis' || res.safety === 'concern' ? res.safety : 'none';
   const careBefore = !!c.care;
   if (safety !== 'none') { c.care = true; S.prof.pauseUntil = now + 3 * DAY; }

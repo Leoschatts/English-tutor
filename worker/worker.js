@@ -47,7 +47,7 @@ async function sample(req, env, h) {
   if (web && await overLimit(env, 'web')) return json({ error: 'daily_limit' }, 429, h);
 
   const messages = [{ role: 'user', content: input }];
-  const body = { model: MODELS[b.modelTier] || MODELS.default, max_tokens: web ? 2000 : 1200, messages };
+  const body = { model: MODELS[b.modelTier] || MODELS.default, max_tokens: web || schema ? 2500 : 1500, messages };
   // The fixed part is cached for 5 minutes: later turns of a session pay about a tenth for it.
   if (system) body.system = [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }];
   if (web) body.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3 }];
@@ -88,6 +88,10 @@ async function sample(req, env, h) {
       }
       if (j.stop_reason === 'pause_turn') { messages.push({ role: 'assistant', content }); continue; } // long search: continue it
       truncated = j.stop_reason === 'max_tokens';
+      if (truncated && !web && body.max_tokens < 5000) { // cut off mid-answer: ask again with more room
+        console.log('truncated at', body.max_tokens, 'retrying');
+        body.max_tokens = 5000; text = ''; out = null; continue;
+      }
       break;
     }
   } catch (e) { console.log('upstream unreachable', String(e)); return json({ error: 'upstream_unreachable' }, 502, h); }
