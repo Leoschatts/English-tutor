@@ -307,15 +307,17 @@ function noteWords(list, sid) {
   const ws = pr().words;
   for (const v of list) {
     if (!v || !v.w || ws.some(x => x.w.toLowerCase() === v.w.toLowerCase())) continue;
-    ws.push({ w: v.w, pt: v.pt || '', ts: Date.now(), sid });
+    ws.push({ w: v.w, pt: v.pt || '', ts: Date.now(), sid, ...(v.fromPt ? { fromPt: true } : {}) });
   }
-  if (ws.length > 30) ws.splice(0, ws.length - 30);
+  if (ws.length > 40) ws.splice(0, ws.length - 40);
 }
 function practiceTargets() {
   const c = S.cur; if (!c || c.care) return null;
   const pats = Object.entries(pr().patterns).filter(([, v]) => v.ok < PRACTICE_DONE)
     .sort((a, b) => b[1].n - a[1].n || b[1].last - a[1].last).slice(0, MAX_PATTERNS).map(([k, v]) => ({ k, ...v }));
-  const words = pr().words.filter(x => x.sid !== c.id).slice(-MAX_WORDS).reverse();
+  const older = pr().words.filter(x => x.sid !== c.id);
+  // words they needed in Portuguese come back first
+  const words = [...older.filter(x => x.fromPt).reverse(), ...older.filter(x => !x.fromPt).reverse()].slice(0, MAX_WORDS);
   return pats.length || words.length ? { pats, words } : null;
 }
 function practiceBlock(tg) {
@@ -525,9 +527,10 @@ Return ONLY a JSON object, no markdown fences:
  "declined": true only if they declined or dodged a personal question, otherwise false,
  "safety": "none"|"concern"|"crisis",
  "vocab": up to 2 items {"w": word or phrase, "pt": Portuguese translation, "ex": short example sentence},
- "practiced": [pattern keys from PRACTICE TARGETS used correctly in the LATEST USER MESSAGE]}
+ "practiced": [pattern keys from PRACTICE TARGETS used correctly in the LATEST USER MESSAGE],
+ "pt_words": up to 3 items {"pt": the Portuguese word or phrase exactly as they wrote it, "en": the natural English word or phrase for it in this context, "ex": a short English example sentence using it, "note": optional one-line tip in Brazilian Portuguese (false friend, pronunciation, usage)}}
 Use empty arrays and null when there is nothing. "reflection" only on a REFLECTION TURN; "confirm" only when there is a PENDING READING.
-Correction rules: look ONLY at the LATEST USER MESSAGE and never at earlier ones; "said" must be words copied exactly from it. Choose at most ONE, the most useful mistake. Ignore capitalization, punctuation and speech-to-text artifacts. If they wrote in Portuguese, put it in "said" and the English way to say it in "better". If nothing is worth fixing, null.
+Correction rules: look ONLY at the LATEST USER MESSAGE and never at earlier ones; "said" must be words copied exactly from it. Choose at most ONE, the most useful mistake. Ignore capitalization, punctuation and speech-to-text artifacts. Portuguese words or phrases in the LATEST USER MESSAGE (they did not know the English word) are vocabulary, not grammar: always list every one in "pt_words", never in "correction" (keep "correction" for a real English mistake). In "reply", use the English word naturally once so they hear it in context. If nothing is worth fixing, null.
 Record rules: only what the user explicitly said about themselves or the people in their life. People go in "people", never in "facts". Add "stories" only when they told a real moment (a few sentences). Never record passwords, ID or card numbers, exact addresses, health diagnoses, or other people's secrets.`;
   const now = new Date(), hr = now.getHours();
   const part = hr < 5 ? 'late night' : hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening';
@@ -565,6 +568,7 @@ function tutorSchema() {
     confirm: nullable({ type: 'string', enum: ['yes', 'no', 'unclear'] }),
     declined: { type: 'boolean' },
     safety: { type: 'string', enum: ['none', 'concern', 'crisis'] },
+    pt_words: { type: 'array', maxItems: 3, items: { type: 'object', required: ['pt', 'en'], properties: { pt: str('Portuguese word or phrase exactly as written'), en: str('Natural English equivalent'), ex: str('Short English example'), note: str('Optional tip in Brazilian Portuguese') } } },
     practiced: { type: 'array', items: { type: 'string', enum: Object.keys(PATTERNS) } },
     vocab: { type: 'array', maxItems: 2, items: { type: 'object', required: ['w'], properties: { w: str(), pt: str(), ex: str() } } }
   } };
@@ -992,6 +996,7 @@ function addUser(m) {
   const el = h('div', { class: 'msg user' }, h('div', { class: 'bub' }, m.text, m.voice ? ico('mic') : null));
   ui.thread.append(el); ui.els.set(m.id, el);
   if (m.correction) addTip(m);
+  (m.newWords || []).forEach(w => addWordCard(m, w));
   scrollEnd();
 }
 function addTip(m) {
@@ -1001,6 +1006,16 @@ function addTip(m) {
     h('div', null, h('s', null, c.said), ' \u2192 ', h('b', null, c.better)),
     c.why ? h('div', { class: 'why' }, c.why) : null,
     S.tts ? h('button', { class: 'spk', onclick: () => speakToggle('tip' + m.id, c.better) }, ico('speaker'), 'Hear it') : null));
+}
+// A Portuguese word they used: the English word gets its own card, apart from grammar tips.
+function addWordCard(m, w) {
+  const el = ui.els.get(m.id); if (!el) return;
+  let after = el; while (after.nextElementSibling && after.nextElementSibling.matches('.tip, .newword')) after = after.nextElementSibling;
+  after.after(h('div', { class: 'newword' }, h('div', { class: 'lab' }, 'New word'),
+    h('div', { class: 'nw-w' }, h('span', { class: 'muted' }, w.pt), ' \u2192 ', h('b', null, w.w)),
+    w.ex ? h('div', { class: 'why' }, w.ex) : null,
+    w.note ? h('div', { class: 'why' }, w.note) : null,
+    S.tts ? h('button', { class: 'spk', onclick: () => speakToggle('nw' + m.id + w.w, w.ex || w.w) }, ico('speaker'), 'Hear it') : null));
 }
 function addTyping() { const el = h('div', { class: 'msg tutor' }, h('div', { class: 'av' }, (S.settings.tutor[0] || 'S').toUpperCase()), h('div', { class: 'typing' }, h('i'), h('i'), h('i'))); ui.thread.append(el); scrollEnd(); return el; }
 function addError(e) {
@@ -1064,6 +1079,7 @@ async function respond() {
   if (S.cur === c) persistSession();
 }
 
+const fold = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/["'“”‘’]/g, '').trim();
 const relDim = r => {
   r = String(r || '').toLowerCase();
   if (/wife|husband|spouse|partner|girlfriend|boyfriend|fianc/.test(r)) return 'partner';
@@ -1131,6 +1147,13 @@ function applyResult(res, target) {
     um.correction = { said: String(cr.said).slice(0, 300), better: String(cr.better).slice(0, 300), why: String(cr.why || '').slice(0, 300) };
     c.corrections.push(um.correction); addTip(um);
     mistakeKey = noteMistake({ ...um.correction, pattern: cr.pattern });
+  }
+  if (um) for (const v of (Array.isArray(res.pt_words) ? res.pt_words : []).slice(0, 3)) {
+    if (!v || !v.pt || !v.en || !fold(um.text).includes(fold(v.pt))) continue; // must really be in their message
+    const item = { w: String(v.en).slice(0, 60), pt: String(v.pt).slice(0, 60), ex: String(v.ex || '').slice(0, 160), note: String(v.note || '').slice(0, 160), fromPt: true };
+    if ((um.newWords ||= []).some(x => x.w.toLowerCase() === item.w.toLowerCase())) continue;
+    um.newWords.push(item); addWordCard(um, item);
+    if (!c.vocab.some(x => x.w.toLowerCase() === item.w.toLowerCase())) c.vocab.unshift(item);
   }
   if (learn) applyPractice(c, res, um, mistakeKey);
   if (learn) {

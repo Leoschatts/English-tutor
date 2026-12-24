@@ -50,6 +50,7 @@ function addUser(m) {
   const el = h('div', { class: 'msg user' }, h('div', { class: 'bub' }, m.text, m.voice ? ico('mic') : null));
   ui.thread.append(el); ui.els.set(m.id, el);
   if (m.correction) addTip(m);
+  (m.newWords || []).forEach(w => addWordCard(m, w));
   scrollEnd();
 }
 function addTip(m) {
@@ -59,6 +60,16 @@ function addTip(m) {
     h('div', null, h('s', null, c.said), ' \u2192 ', h('b', null, c.better)),
     c.why ? h('div', { class: 'why' }, c.why) : null,
     S.tts ? h('button', { class: 'spk', onclick: () => speakToggle('tip' + m.id, c.better) }, ico('speaker'), 'Hear it') : null));
+}
+// A Portuguese word they used: the English word gets its own card, apart from grammar tips.
+function addWordCard(m, w) {
+  const el = ui.els.get(m.id); if (!el) return;
+  let after = el; while (after.nextElementSibling && after.nextElementSibling.matches('.tip, .newword')) after = after.nextElementSibling;
+  after.after(h('div', { class: 'newword' }, h('div', { class: 'lab' }, 'New word'),
+    h('div', { class: 'nw-w' }, h('span', { class: 'muted' }, w.pt), ' \u2192 ', h('b', null, w.w)),
+    w.ex ? h('div', { class: 'why' }, w.ex) : null,
+    w.note ? h('div', { class: 'why' }, w.note) : null,
+    S.tts ? h('button', { class: 'spk', onclick: () => speakToggle('nw' + m.id + w.w, w.ex || w.w) }, ico('speaker'), 'Hear it') : null));
 }
 function addTyping() { const el = h('div', { class: 'msg tutor' }, h('div', { class: 'av' }, (S.settings.tutor[0] || 'S').toUpperCase()), h('div', { class: 'typing' }, h('i'), h('i'), h('i'))); ui.thread.append(el); scrollEnd(); return el; }
 function addError(e) {
@@ -122,6 +133,7 @@ async function respond() {
   if (S.cur === c) persistSession();
 }
 
+const fold = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/["'“”‘’]/g, '').trim();
 const relDim = r => {
   r = String(r || '').toLowerCase();
   if (/wife|husband|spouse|partner|girlfriend|boyfriend|fianc/.test(r)) return 'partner';
@@ -189,6 +201,13 @@ function applyResult(res, target) {
     um.correction = { said: String(cr.said).slice(0, 300), better: String(cr.better).slice(0, 300), why: String(cr.why || '').slice(0, 300) };
     c.corrections.push(um.correction); addTip(um);
     mistakeKey = noteMistake({ ...um.correction, pattern: cr.pattern });
+  }
+  if (um) for (const v of (Array.isArray(res.pt_words) ? res.pt_words : []).slice(0, 3)) {
+    if (!v || !v.pt || !v.en || !fold(um.text).includes(fold(v.pt))) continue; // must really be in their message
+    const item = { w: String(v.en).slice(0, 60), pt: String(v.pt).slice(0, 60), ex: String(v.ex || '').slice(0, 160), note: String(v.note || '').slice(0, 160), fromPt: true };
+    if ((um.newWords ||= []).some(x => x.w.toLowerCase() === item.w.toLowerCase())) continue;
+    um.newWords.push(item); addWordCard(um, item);
+    if (!c.vocab.some(x => x.w.toLowerCase() === item.w.toLowerCase())) c.vocab.unshift(item);
   }
   if (learn) applyPractice(c, res, um, mistakeKey);
   if (learn) {

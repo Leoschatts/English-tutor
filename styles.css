@@ -182,3 +182,8 @@ label.f{display:block;font-size:13px;color:var(--muted);margin:16px 0 6px}
 .cele-t{font-size:26px;margin:6px 0 8px}
 @keyframes pop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
 @media (prefers-reduced-motion:reduce){.cele-card{animation:none}}
+.newword{margin:-6px 0 16px auto;max-width:88%;border-left:3px solid var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--card));padding:9px 12px;border-radius:4px 12px 12px 4px;font-size:14px}
+.newword .lab{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ok);font-weight:700;margin-bottom:3px}
+.newword .nw-w{font-size:16px}
+.newword b{font-weight:650}
+.newword .why{color:var(--muted);margin-top:3px}

@@ -71,9 +71,10 @@ Return ONLY a JSON object, no markdown fences:
  "declined": true only if they declined or dodged a personal question, otherwise false,
  "safety": "none"|"concern"|"crisis",
  "vocab": up to 2 items {"w": word or phrase, "pt": Portuguese translation, "ex": short example sentence},
- "practiced": [pattern keys from PRACTICE TARGETS used correctly in the LATEST USER MESSAGE]}
+ "practiced": [pattern keys from PRACTICE TARGETS used correctly in the LATEST USER MESSAGE],
+ "pt_words": up to 3 items {"pt": the Portuguese word or phrase exactly as they wrote it, "en": the natural English word or phrase for it in this context, "ex": a short English example sentence using it, "note": optional one-line tip in Brazilian Portuguese (false friend, pronunciation, usage)}}
 Use empty arrays and null when there is nothing. "reflection" only on a REFLECTION TURN; "confirm" only when there is a PENDING READING.
-Correction rules: look ONLY at the LATEST USER MESSAGE and never at earlier ones; "said" must be words copied exactly from it. Choose at most ONE, the most useful mistake. Ignore capitalization, punctuation and speech-to-text artifacts. If they wrote in Portuguese, put it in "said" and the English way to say it in "better". If nothing is worth fixing, null.
+Correction rules: look ONLY at the LATEST USER MESSAGE and never at earlier ones; "said" must be words copied exactly from it. Choose at most ONE, the most useful mistake. Ignore capitalization, punctuation and speech-to-text artifacts. Portuguese words or phrases in the LATEST USER MESSAGE (they did not know the English word) are vocabulary, not grammar: always list every one in "pt_words", never in "correction" (keep "correction" for a real English mistake). In "reply", use the English word naturally once so they hear it in context. If nothing is worth fixing, null.
 Record rules: only what the user explicitly said about themselves or the people in their life. People go in "people", never in "facts". Add "stories" only when they told a real moment (a few sentences). Never record passwords, ID or card numbers, exact addresses, health diagnoses, or other people's secrets.`;
   const now = new Date(), hr = now.getHours();
   const part = hr < 5 ? 'late night' : hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening';
@@ -111,6 +112,7 @@ function tutorSchema() {
     confirm: nullable({ type: 'string', enum: ['yes', 'no', 'unclear'] }),
     declined: { type: 'boolean' },
     safety: { type: 'string', enum: ['none', 'concern', 'crisis'] },
+    pt_words: { type: 'array', maxItems: 3, items: { type: 'object', required: ['pt', 'en'], properties: { pt: str('Portuguese word or phrase exactly as written'), en: str('Natural English equivalent'), ex: str('Short English example'), note: str('Optional tip in Brazilian Portuguese') } } },
     practiced: { type: 'array', items: { type: 'string', enum: Object.keys(PATTERNS) } },
     vocab: { type: 'array', maxItems: 2, items: { type: 'object', required: ['w'], properties: { w: str(), pt: str(), ex: str() } } }
   } };

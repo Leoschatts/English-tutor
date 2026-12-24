@@ -23,15 +23,17 @@ function noteWords(list, sid) {
   const ws = pr().words;
   for (const v of list) {
     if (!v || !v.w || ws.some(x => x.w.toLowerCase() === v.w.toLowerCase())) continue;
-    ws.push({ w: v.w, pt: v.pt || '', ts: Date.now(), sid });
+    ws.push({ w: v.w, pt: v.pt || '', ts: Date.now(), sid, ...(v.fromPt ? { fromPt: true } : {}) });
   }
-  if (ws.length > 30) ws.splice(0, ws.length - 30);
+  if (ws.length > 40) ws.splice(0, ws.length - 40);
 }
 function practiceTargets() {
   const c = S.cur; if (!c || c.care) return null;
   const pats = Object.entries(pr().patterns).filter(([, v]) => v.ok < PRACTICE_DONE)
     .sort((a, b) => b[1].n - a[1].n || b[1].last - a[1].last).slice(0, MAX_PATTERNS).map(([k, v]) => ({ k, ...v }));
-  const words = pr().words.filter(x => x.sid !== c.id).slice(-MAX_WORDS).reverse();
+  const older = pr().words.filter(x => x.sid !== c.id);
+  // words they needed in Portuguese come back first
+  const words = [...older.filter(x => x.fromPt).reverse(), ...older.filter(x => !x.fromPt).reverse()].slice(0, MAX_WORDS);
   return pats.length || words.length ? { pats, words } : null;
 }
 function practiceBlock(tg) {
