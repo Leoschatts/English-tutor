@@ -607,7 +607,14 @@ function say(text, speech) {
   if (!S.tts || !text) return Promise.resolve();
   if (cloudOn()) {
     return S.tts.cloud.speak(String(speech || text).slice(0, 700), S.settings.cloudVoiceId, S.settings.rate)
-      .catch(e => { if (!S.voiceWarned) { S.voiceWarned = true; toast((e && e.message ? e.message : 'Natural voice unavailable') + '. Using the device voice.'); } return sayDevice(text); });
+      .catch(e => {
+        // say why, at most once a minute (a blocked autoplay just needs a tap on Listen)
+        if (Date.now() - (S.voiceWarnedAt || 0) > 60000) {
+          S.voiceWarnedAt = Date.now();
+          toast(e && e.code === 'blocked' ? 'The iPad blocked the audio. Tap Listen to play it.' : (e && e.message ? e.message : 'Natural voice unavailable') + '. Using the device voice.');
+        }
+        return e && e.code === 'blocked' ? undefined : sayDevice(text);
+      });
   }
   return sayDevice(text);
 }
